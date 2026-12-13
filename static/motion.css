@@ -54,17 +54,15 @@ body:not(.still) details[open]>*:not(summary){animation:unfold .28s ease-out}
 @keyframes unfold{from{opacity:0;transform:translateY(-7px)}}
 @keyframes lightpass{50%{background-position:100% 50%}}
 .still *, .still *:before, .still *:after{animation:none!important;transition:none!important}
-#loader.play{flex-direction:column;background:radial-gradient(ellipse at 50% 44%,#144598 0,#091e46 26%,#040914 65%);overflow:hidden}
-#loader.play:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(115deg,#568eff24 0 1px,transparent 1px 48px);mask-image:radial-gradient(ellipse,#000 0%,transparent 73%)}
-#kickoff{width:min(118vw,83vh,680px);height:auto;position:relative;margin-top:-5vh;margin-bottom:max(-6vh,-44px)}
-#loader .ident{font-size:min(14vw,12vh,94px);position:relative}
-#loader .ident:after{content:'';position:absolute;left:1%;right:0;height:2px;bottom:-18%;background:linear-gradient(90deg,transparent,#278aff,#adf8ff,#278aff,transparent);filter:drop-shadow(0 0 6px #009dff);animation:kickline .72s .7s both}
-@keyframes kickline{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#loader.play{flex-direction:column;justify-content:flex-start;background:linear-gradient(180deg,transparent 48%,#02081711 55%,#010716cc 69%,#020615 98%),url(stadium.webp) center center/100% 100% no-repeat,#061027;overflow:hidden;padding-top:60vh}
+#loader.play:before{content:"";position:absolute;inset:0;pointer-events:none}
+#kickoff{position:absolute;top:55%;left:50%;width:min(120vw,100vh,800px);height:auto;transform:translate(-50%,-69.83%)}
+#loader .ident{font-size:min(14vw,12vh,94px);position:relative;text-shadow:0 3px 14px #000b}
+@media(max-aspect-ratio:1/1){#loader.play{background-size:100% 100%,123% min(100vh,135vw);background-position:center,center 52%;padding-top:59vh}}
 @font-face{font-family:Signature;src:url(sign.ttf) format('truetype');font-display:swap}
 #loader .ident:after{display:none}
 .signature{position:relative;font: min(8.4vw,7.4vh,57px)/1.4 Signature,cursive;transform:rotate(-3deg);margin-top:.16em}
 #loader .motto{padding:0 .16em .1em;color:#f4faff;text-shadow:0 0 .24em #498bff;white-space:nowrap;clip-path:inset(0 100% 0 0)}
 .motto:after{content:'';position:absolute;bottom:.03em;left:8%;width:92%;height:.08em;background:linear-gradient(90deg,transparent,#67caff 35%,#dfff47);clip-path:polygon(0 70%,64% 0,100% 56%,58% 100%);filter:drop-shadow(0 0 4px #75ffdf)}
-.tennis{position:absolute;bottom:.07em;left:0;width:.91em;aspect-ratio:1;border-radius:50%;opacity:0;background:radial-gradient(circle at 30% 23%,#faffad,#d1fa26 40%,#92b509 69%,#506b08 83%,#dcff54);box-shadow:0 0 .4em #cbfa3450,0 .08em .15em #020714}
-.tennis svg{display:block;width:100%;height:100%;stroke:#fffde1;stroke-width:4;fill:none;overflow:hidden;border-radius:50%}
-.tennis:after{content:'';position:absolute;inset:0;border-radius:50%;box-shadow:inset -.08em -.09em .16em #28480070,inset 0 0 .04em #fbffc5}
+.tennis{position:absolute;bottom:.045em;left:0;width:1em;aspect-ratio:1;opacity:0;background:url(felt.webp) 0 0/600% 600%;filter:drop-shadow(0 .07em .065em #000d)}
+@media(max-aspect-ratio:3/4){#loader.play:before{background:linear-gradient(180deg,#030a18 0%,#030a18 calc(52vh - 70vw),transparent calc(52vh - 48vw),transparent 58%,#020615 90%)}}
