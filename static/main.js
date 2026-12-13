@@ -114,3 +114,9 @@ if(carousel && carousel.querySelector('.arrows')){
  document.addEventListener('visibilitychange',run);
  run();
 }
+if (carousel && window.IntersectionObserver) {
+ const observer=new IntersectionObserver(entries=>{
+   for (const e of entries) e.target.classList.toggle('visible',e.intersectionRatio>.55);
+ },{threshold:.55});
+ carousel.querySelectorAll('.slide').forEach(s=>observer.observe(s));
+}

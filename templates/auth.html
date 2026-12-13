@@ -1,0 +1,22 @@
+{% set join = title=='Inscription' %}
+<section class="auth">
+  <div class="portrait" data-mask>
+    <img alt="" src="{{asset('img/'~('tennis' if join else 'basket')~'.webp')}}" width="1074" height="483">
+    {{signature()}}
+  </div>
+  <div class="auth-form">
+    <small class="eyebrow">Espace membre</small>
+    <h1>{{title}}<em>.</em></h1>
+    <form method="post">{{csrf()}}
+      <label>Adresse e-mail<input type="email" name="email" placeholder="nom@exemple.fr" required maxlength="254" autocomplete="username"></label>
+      <label for="password">Mot de passe</label>
+      <div class="password">
+        <input id="password" name="pw" type="password" required minlength="12" maxlength="256" placeholder="12 caractères minimum" autocomplete="{{'new-password' if join else 'current-password'}}">
+        <button type="button" class="plain" aria-label="Afficher le mot de passe" aria-pressed="false">{{icon(18)}}</button>
+      </div>
+      {% if join %}<label class="switch"><input type="checkbox" name="adult" required> Je certifie avoir au moins 18 ans.</label>{% endif %}
+      <button>{{'Créer mon compte' if join else 'Se connecter'}} {{icon(6)}}</button>
+    </form>
+    <p>{{'Déjà inscrit ?' if join else 'Pas encore de compte ?'}} <a href="{{'/connexion' if join else '/inscription'}}">{{'Se connecter' if join else 'Créer un compte'}} {{icon(8)}}</a></p>
+  </div>
+</section>

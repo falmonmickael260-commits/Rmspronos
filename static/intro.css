@@ -1,0 +1,155 @@
+/* Le panneau fermé ne masque jamais la page, y compris sans JavaScript. */
+#loader:not([open]) { display: none }
+#loader {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  color: #f6f5ef;
+  background: transparent;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: manipulation;
+}
+#loader::backdrop { background: transparent }
+html:has(#loader[open]) { overflow: hidden }
+.opening, .opening-pitch, .opening-wipe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.opening {
+  background: radial-gradient(ellipse at 70% 41%, #4f2719, transparent 53%), #0c0c0c;
+  overflow: hidden;
+}
+.opening-pitch { transform-origin: 50% 53% }
+.opening-stands {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 53%;
+  left: 50%;
+  transform: translate(-50%,-55.5%);
+  transform-origin: 50% 55.5%;
+}
+.opening-stands canvas {
+  width: 100%;
+  height: 100%;
+  filter: grayscale(1) contrast(1.05);
+}
+.opening-stands::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 66% 61% at 92% 8%, #ff5126d9, #ff512666 38%, transparent 76%),
+              radial-gradient(ellipse 35% 13% at 61% 53%, #ff51264a, transparent);
+  mix-blend-mode: screen;
+}
+.opening-pitch::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(transparent 49%, #0c0c0c44 55%, #0c0c0cf2 74%, #0c0c0c 96%);
+}
+#kickoff { position: absolute; width: 100%; height: 57%; top: 0; left: 0; z-index: 2 }
+
+.opening-type {
+  position: absolute;
+  top: 58%;
+  left: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-shadow: 0 .025em .18em #000a;
+}
+.opening-lockup { padding-inline: 3%; overflow: hidden }
+#loader .brand { font-size: min(15vw, 14vh, 156px); line-height: 1.12; white-space: nowrap }
+.opening-sign {
+  position: relative;
+  margin-top: .13em;
+  font: min(9vw, 7.6vh, 84px)/1.4 var(--signature);
+  transform: translateX(-.55em) rotate(-4deg);
+  white-space: nowrap;
+}
+#loader .signature-art {
+  position: relative;
+  display: block;
+  padding: 0 .12em .12em;
+  font: inherit;
+  color: #f6f5ef;
+  letter-spacing: 0;
+  transform: none;
+  clip-path: inset(0 100% 0 0);
+}
+#loader .signature-art svg {
+  position: absolute;
+  width: 83%;
+  height: .37em;
+  inset: auto auto .02em 14%;
+  color: #ff5126;
+}
+.opening-sign canvas {
+  position: absolute;
+  width: 1.14em;
+  height: 1.14em;
+  bottom: .055em;
+  left: 0;
+  filter: drop-shadow(0 .07em .065em #000d);
+}
+
+.opening-controls {
+  position: absolute;
+  display: flex;
+  gap: clamp(14px, 2.8vw, 42px);
+  align-items: center;
+  inset: auto max(5vw, env(safe-area-inset-right)) max(3vh, env(safe-area-inset-bottom)) max(5vw, env(safe-area-inset-left));
+}
+.opening-count {
+  min-width: 2.22em;
+  font: italic 700 clamp(18px, 2vw, 26px)/1 var(--sport);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.opening-track { flex: 1; background: #f6f5ef40; transform: skew(-25deg) }
+.opening-track span { display: block; height: 3px; background: #ff5126; transform: scaleX(0); transform-origin: left center }
+.opening-track span::after { content: ""; position: absolute; right: 0; top: -4px; height: 11px; width: 6px; background: #ff5126 }
+#loader button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 4px;
+  gap: 8px;
+  color: inherit;
+  font-size: clamp(13px, 1.2vw, 16px);
+  white-space: nowrap;
+}
+#loader button svg { width: 1.24em; height: 1.24em; color: #ff5126 }
+#loader button:hover { color: #ff5126 }
+#loader button:focus-visible { border-radius: 0; outline: 2px solid #ff5126; outline-offset: 3px }
+.opening-wipe { transform: translateY(-92%) }
+@media (max-aspect-ratio: 4/3) {
+  .opening-stands { width: 124%; height: min(100%, 148vw) }
+}
+@media (max-aspect-ratio: 4/5) {
+  .opening-stands { width: 134%; mask-image: linear-gradient(transparent, black 17%, black 70%, transparent) }
+  .opening-type { top: 57.7% }
+  .opening-sign { margin-top: .45em }
+  .opening-controls { bottom: max(4.5vh, env(safe-area-inset-bottom)) }
+}
+@media (max-height: 480px) {
+  .opening-controls { bottom: env(safe-area-inset-bottom) }
+  #loader .brand { font-size: min(15vw, 12vh) }
+  .opening-sign { font-size: min(9vw, 6.7vh) }
+}
+@media (prefers-reduced-motion: reduce) {
+  #loader, [data-replay] { display: none !important }
+}

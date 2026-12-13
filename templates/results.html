@@ -1,5 +1,5 @@
-<section id="results" aria-label="Résultats de RmsPronos">
-<div class="line"><h2>Résultats du jour</h2><span class=info>{{day}} · Paris</span></div>
+<section class="wrap content" id="results" aria-label="Résultats de RmsPronos">
+<div class="line"><h2 data-title>Résultats du jour<em>.</em></h2><span class=info>{{day}} · Paris</span></div>
 {% if finished %}
 <div class=carousel role=region aria-label="Paris terminés aujourd’hui">
 <div class=slides>
@@ -16,16 +16,17 @@
 <button type=button class=ghost>Pause</button></div>{% endif %}
 </div>
 {% else %}<div class=empty>Aucun résultat validé aujourd’hui.</div>{% endif %}
-<div class=line><h2>Notre bilan</h2><span class=info>Tout l’historique publié</span></div>
+<div class=line><h2 data-title>Notre bilan<em>.</em></h2><span class=info>Tout l’historique publié</span></div>
 <div class=scoreboard>
 {% for won,lost,void in counts %}
 {% set total=won+lost %}
-<div class="score c{{loop.index0-1}}">
+<div class="score {{'overall' if loop.first}}">
 <div class=scorelabel>{{icon(4 if loop.first else loop.index0-1)}}{{'Ensemble' if loop.first else cats[loop.index0-1]}}</div>
-<strong>{{(('%0.1f'|format(100*won/total)).replace('.',',')~' %') if total else '—'}}</strong>
+{% if loop.first %}<svg class="meter" viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="100"/><circle cx="110" cy="110" r="100" pathLength="100" stroke-dasharray="{{(100*won/total) if total else 0}} 100"/></svg>{% endif %}
+<strong data-number="{{(100*won/total) if total else ''}}">{{(('%0.1f'|format(100*won/total)).replace('.',',')~' %') if total else '—'}}</strong>
 <progress aria-label="Part des pronostics gagnés" value="{{won}}" max="{{total or 1}}"></progress>
-<div class=record>{{won}} gagnés · {{lost}} perdus<br>{{void}} annulés</div>
+<div class=record>{{won}} gagnés · {{lost}} perdus · {{void}} annulés</div>
 </div>{% endfor %}
 </div>
-<p class=info>Réussite = paris gagnés divisés par les paris gagnés et perdus. Les paris en attente et annulés sont exclus du calcul. Les résultats passés ne garantissent pas les résultats futurs.</p>
+<p class=info>La réussite correspond à la part de paris gagnés parmi les paris gagnés ou perdus. Les paris annulés ou en attente sont exclus. Les résultats passés ne garantissent pas les résultats futurs.</p>
 </section>

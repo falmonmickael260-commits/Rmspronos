@@ -1,0 +1,76 @@
+<section class="hero" aria-label="Nos sports" aria-roledescription="carrousel">
+  <div class="field">
+    <div class="scenes" aria-hidden="true">
+      {% for s in sports %}
+      <div class="scene {{'current' if loop.first}}">
+        {% if loop.first %}
+        <picture><source media="(max-width: 800px)" srcset="{{asset('img/foot-small.webp')}}"><img src="{{asset('img/foot.webp')}}" fetchpriority="high" width="1860" height="846" alt=""></picture>
+        {% else %}
+        <img data-src="{{asset('img/'~s|lower~'.webp')}}" width="1074" height="483" alt="">
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <div class="wrap field-inner">
+      <div class="hero-copy">
+        <small class="eyebrow">Analyses &amp; pronostics sportifs</small>
+        <h1><span>Le sport</span> <span>décrypté.</span></h1>
+        <p>Les analyses de l’équipe, nos pronostics et le bilan de chaque sélection.</p>
+        <div class="actions">
+          <a class="btn" id="see-sport" href="/pronostics">Voir les pronos {{icon(8)}}</a>
+          <a class="btn ghost" href="#public">Prono gratuit {{icon(9)}}</a>
+        </div>
+      </div>
+      <div class="signed" aria-hidden="true">{{signature()}}</div>
+      <div class="transport">
+        <span class="position"><b>01</b><i></i>04</span>
+        <button type="button" class="plain" aria-label="Sport précédent">{{icon(10)}}</button>
+        <button type="button" class="plain play" aria-label="Mettre en pause">{{icon(11)}}{{icon(12)}}</button>
+        <button type="button" class="plain" aria-label="Sport suivant">{{icon(6)}}</button>
+      </div>
+    </div>
+  </div>
+  <div class="sportbar">
+    <div class="wrap" role="group" aria-label="Choisir le sport à l’affiche">
+    {% for s in sports %}
+      <a href="/pronostics?sport={{s}}" data-sport="{{s}}" class="{{'active' if loop.first}}">{{discipline(loop.index0)}} <span>{{['Football','Tennis','Basket','Hockey'][loop.index0]}}</span><i></i></a>
+    {% endfor %}
+    </div>
+  </div>
+</section>
+{% if pick and kick>now %}
+<section id="daily" data-kick="{{kick}}" data-now="{{now}}">
+  <div class="wrap">
+    <div><small>Pari du jour</small><strong>{{sports[pick.sport]}} · {{pick.kick[11:16]}} (Paris)</strong></div>
+    <div role="timer" aria-label="Temps avant le début du match">{% for unit in ['heures','minutes','secondes'] %}<div><span>– –</span>{{unit}}</div>{% endfor %}</div>
+    <a class="btn" href="{{'#public-'~pick.id if pick.id in public_ids else '/pronostics#pari-'~pick.id if g.active else '/abonnements'}}">{{'Voir le pronostic' if g.active or pick.id in public_ids else 'Accès abonné'}} {{icon(6 if g.active or pick.id in public_ids else 7)}}</a>
+  </div>
+</section>
+{% endif %}
+{% include 'journal.html' %}
+<section id="public" class="wrap split content">
+  <div class="lead">
+    <small class="eyebrow">Accès gratuit</small>
+    <h2 data-title>{{'Pronos publics' if free|length>1 else 'Prono public'}}<em>.</em></h2>
+    <p>En accès libre, sans compte ni abonnement.</p>
+    {% if g.admin %}<a class="btn" href="/admin?view=write&amp;free=1">{{icon(16)}} Créer un prono</a>{% endif %}
+  </div>
+  <div class="picks">
+    {% for p in free %}{% include 'tip.html' %}
+    {% else %}
+    <div class="waiting">
+      <svg viewBox="0 0 300 185" aria-hidden="true" fill="none" stroke="currentColor">
+        <path d="M1 1H299V184H1ZM150 1V184M1 45H45V140H1M1 70H17V115H1M299 45H255V140H299M299 70H283V115H299"/>
+        <circle cx="150" cy="92.5" r="32"/><path d="M45 73Q62 92 45 112M255 73Q238 92 255 112"/>
+        <g stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M53 109l9 9m-9 0 9-9M156 33l9 9m-9 0 9-9M187 139l9 9m-9 0 9-9"/>
+        <circle cx="85" cy="55" r="6"/><circle cx="129" cy="128" r="6"/><circle cx="217" cy="66" r="6"/>
+        <path class="trajectory" stroke-dasharray="4 6" d="M135 125Q184 101 161 81T192 48Q231 45 267 90"/>
+        <path class="trajectory" d="M266 78l3 14-14-2"/></g>
+      </svg>
+      <strong>Prochaine analyse à venir</strong>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% include 'results.html' %}
+{% include 'rubriques.html' %}

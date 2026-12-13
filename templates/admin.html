@@ -1,7 +1,7 @@
 <div class="studio">
-<div class="desk"><div><small>RmsPronos · Administration</small><h2>{{'Modifier le prono' if edit else {'dashboard':'Tableau de bord','members':'Abonnés','posts':'Publications','write':'Nouveau pronostic'}.get(view,'Tableau de bord')}}</h2></div>
-{% if view!='write' %}<a class=btn href="/admin?view=write">＋ Nouveau prono</a>{% endif %}</div>
-<div class=tabs>{% for key,name in [('dashboard','Vue d’ensemble'),('posts','Publications'),('members','Abonnés')] %}<a href="/admin?view={{key}}" class="{{'selected' if view==key}}">{{name}}{% if key=='members' and pending %} ({{pending}}){% endif %}</a>{% endfor %}</div>
+<div class="desk"><div><small>RmsPronos · Administration</small><h1>{{'Modifier le prono' if edit else {'dashboard':'Tableau de bord','members':'Abonnés','news':'Veille sportive','posts':'Publications','write':'Nouveau pronostic'}.get(view,'Tableau de bord')}}<em>.</em></h1></div>
+{% if view!='write' %}<a class=btn href="/admin?view=write">{{icon(16)}} Nouveau prono</a>{% endif %}</div>
+<div class=tabs>{% for key,name in [('dashboard','Vue d’ensemble'),('posts','Publications'),('members','Abonnés'),('news','Actualités')] %}<a href="/admin?view={{key}}" class="{{'selected' if view==key}}">{{name}}{% if key=='members' and pending %} ({{pending}}){% endif %}</a>{% endfor %}</div>
 {% if view=='write' %}
 <form method=post action="/admin" id=compose>{{csrf()}}
 <input type=hidden name=edit value="{{edit.id}}"><input type=hidden name=version value="{{edit.version}}">
@@ -10,7 +10,7 @@
 <article>
 <h3>01 <span> / </span> Rubrique et sport</h3>
 <div class=choices>{% for c in cats %}<label class="c{{loop.index0}}"><input type=radio name=cat value="{{c}}" {{'checked' if loop.index0==(edit.cat if edit else cat)}}>{{icon(loop.index0)}} {{c}}</label>{% endfor %}</div>
-<div class=choices>{% for s in sports %}<label><input type=radio name=sport value="{{s}}" {{'checked' if loop.index0==(edit.sport if edit else sports.index(request.args.sport) if request.args.sport in sports else 0)}}>{{s}}</label>{% endfor %}</div>
+<div class=choices>{% for s in sports %}<label><input type=radio name=sport value="{{s}}" {{'checked' if loop.index0==(edit.sport if edit else sports.index(request.args.sport) if request.args.sport in sports else 0)}}>{{discipline(loop.index0)}}{{s}}</label>{% endfor %}</div>
 </article>
 <article><h3>02 <span> / </span> Rencontre</h3>
 <label>Match ou événement<input name=title required pattern=".*\S.*" maxlength=150 value="{{edit.title}}" placeholder="Paris – Marseille"></label>
@@ -34,14 +34,30 @@
 <button class=ghost name=action value=draft formnovalidate>{{'Dépublier et garder en brouillon' if edit and not edit.draft else 'Enregistrer le brouillon'}}</button>
 </article></aside>
 </div></form>
+{% elif view=='news' %}
+<p>Veille via <a href="https://www.gdeltproject.org/" rel="noopener">The GDELT Project</a>. Avant publication, vérifie le sport, les faits et la date sur le site d’origine. Rédige un titre et un résumé en français avec tes propres mots.</p>
+{% for item in news_drafts %}
+<details class="review" {{'open' if news_error_id==item.id}}>
+  <summary><span class="meta">{{item.sport}} · {{item.source}}</span> {{item.title}}</summary>
+  <a class="textlink" href="{{item.url}}" target="_blank" rel="noopener noreferrer">Vérifier la source {{icon(8)}}</a>
+  <form method="post" action="/admin/actualites/{{item.id}}">{{csrf()}}
+    {% set form = request.form if news_error_id==item.id else {} %}
+    <label>Date à la source<input type="date" name="date" required value="{{form.get('date',item.date)}}"></label>
+    <label>Titre reformulé<input name="title" minlength="10" maxlength="150" required value="{{form.get('title','')}}"></label>
+    <label>Résumé original · 40 à 400 caractères<textarea name="summary" minlength="40" maxlength="400" required>{{form.get('summary','')}}</textarea></label>
+    <div class="actions"><button name="action" value="approve">Publier l’article {{icon(6)}}</button><button name="action" value="reject" class="ghost" formnovalidate>Écarter</button></div>
+  </form>
+</details>
+{% else %}<div class="empty">Aucun article en attente de vérification.</div>{% endfor %}
+<a class="textlink" href="/actualites">Accéder au journal {{icon(8)}}</a>
 {% elif view=='members' %}
 <input id=search placeholder="Rechercher une adresse e-mail" aria-label="Rechercher un abonné">
 {% for u in members %}<article class="entry member"><div><strong>{{u.email}}</strong><p>{{'Actif jusqu’au '+fmt(u.end) if u.end>clock else 'Expiré' if u.end else 'Inactif'}}</p>{% if u.plan %}<span class=tag>Demande · {{u.plan}} mois</span>{% endif %}</div><form action="/admin" method=post data-confirm="Confirmer la modification de l’accès de {{u.email}} ?">{{csrf()}}<input type=hidden name=member value="{{u.id}}"><select name=months aria-label="Durée"><option value=1>+ 1 mois</option><option value=3 {{'selected' if u.plan==3}}>+ 3 mois</option><option value=0>Révoquer</option></select><button>Valider</button></form></article>{% else %}<p>Aucun membre inscrit.</p>{% endfor %}
 {% else %}
 {% if view=='dashboard' %}
-<div class=metrics>{% for count,label,link in [(rows|length-drafts,'Publiés','posts'),(drafts,'Brouillons','posts&draft=1'),(members|selectattr('end','gt',clock)|list|length,'Abonnés actifs','members'),(pending,'Demandes','members')] %}<a href="/admin?view={{link}}"><strong>{{count}}</strong>{{label}}</a>{% endfor %}</div>
+<div class=metrics>{% for count,label,link in [(published,'Publiés','posts'),(drafts,'Brouillons','posts&draft=1'),(active_members,'Abonnés actifs','members'),(pending,'Demandes','members')] %}<a href="/admin?view={{link}}"><strong>{{count}}</strong>{{label}}</a>{% endfor %}</div>
 <h2>Publier par rubrique</h2>
-<div class=grid>{% for c in cats %}<a class="card c{{loop.index0}}" href="/admin?view=write&cat={{loop.index0}}"><b>{{icon(loop.index0)}}</b>{{icon(6)}}<h3>{{c}}</h3>＋ Créer un prono</a>{% endfor %}</div>
+<div class=grid>{% for c in cats %}<a class="card c{{loop.index0}}" href="/admin?view=write&cat={{loop.index0}}"><b>{{icon(loop.index0)}}</b>{{icon(6)}}<h3>{{c}}</h3>Créer un prono</a>{% endfor %}</div>
 <div class=heading><h2>Derniers pronos</h2><a href="/admin?view=posts">Tout voir {{icon(6)}}</a></div>
 {% else %}
 <div class=filters><input id=search placeholder="Rechercher un match, un sport…" aria-label="Rechercher"><select id=filterCat aria-label="Rubrique"><option value="">Toutes les rubriques</option>{% for c in cats %}<option value="{{loop.index0}}">{{c}}</option>{% endfor %}</select>
@@ -49,7 +65,7 @@
 {% endif %}
 {% for p in (rows if view=='posts' else rows[:5]) %}
 <article class=entry data-cat="{{p.cat}}" data-state="{{'Brouillon' if p.draft else ('Gratuit' if p.id in public_ids else 'VIP')+' '+p.result}}">
-<div><div class=meta>{{sports[p.sport]}} · {{cats[p.cat]}} {% if p.id in featured %}★ Pari du jour{% endif %}</div>
+<div><div class=meta>{{sports[p.sport]}} · {{cats[p.cat]}} {% if p.id in featured %}· Pari du jour{% endif %}</div>
 <h3>{{p.title}}</h3><div class=info>{{p.kick.replace('T',' · ') or 'Date à définir'}} · {{p.editor}}</div></div>
 <span class=tag>{{'Brouillon' if p.draft else 'Gratuit' if p.id in public_ids else 'VIP'}}</span>
 {% if not p.draft %}<form action="/admin" method=post>{{csrf()}}<input type=hidden name=post value="{{p.id}}"><input type=hidden name=version value="{{p.version}}"><select name=result aria-label="Résultat">{% for r in ['En attente','Gagné','Perdu','Annulé'] %}<option {{'selected' if p.result==r}}>{{r}}</option>{% endfor %}</select><button class=ghost>Valider</button></form>{% endif %}

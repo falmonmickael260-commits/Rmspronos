@@ -1,0 +1,28 @@
+<section class="categories">
+  <div class="wrap content">
+    <div class="heading">
+      {% if home %}<h2 data-title>Nos rubriques<em>.</em></h2>{% else %}<h1>Nos rubriques<em>.</em></h1>{% endif %}
+      <a class="textlink" href="/pronostics">Tous les pronos {{icon(8)}}</a>
+    </div>
+    <div class="playbook">
+      <div class="court" aria-hidden="true" data-mask>
+        {% for s in ['basket','tennis','foot','hockey'] %}<img class="{{'current' if loop.first}}" alt="" loading="lazy" src="{{asset('img/'~s~'-0.webp')}}" width="832" height="466">{% endfor %}
+        <span>01</span>
+      </div>
+      <div class="category-list">
+      {% for c in cats %}
+        <a class="division {{'active' if loop.first}}" href="/pronostics/{{slugs[loop.index0]}}">
+          <span class="num">0{{loop.index}}</span>
+          <div><h3>{{c}}</h3><p>{{['Une série de pronostics à suivre étape par étape.','Des scénarios plus audacieux.','Les sélections prudentes de l’équipe.','Nos choix les plus prudents.'][loop.index0]}}</p></div>
+          {{icon(8)}}
+        </a>
+      {% endfor %}
+      </div>
+    </div>
+    <p class="info">« Safe » et « ultra safe » désignent nos catégories d’analyse. Aucun pari n’est garanti.</p>
+    {% if not home %}
+    <div class="also"><h2>Par sport<em>.</em></h2><nav aria-label="Pronostics par sport">
+      {% for s in sports %}<a href="/pronostics?sport={{s}}">{{discipline(loop.index0)}}{{s}}{{icon(8)}}</a>{% endfor %}
+    </nav></div>{% endif %}
+  </div>
+</section>

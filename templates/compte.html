@@ -1,0 +1,14 @@
+<div class="wrap content profile">
+  <small class="eyebrow">{{'Administrateur' if g.admin else 'Espace membre'}}</small>
+  <h1>Mon compte<em>.</em></h1>
+  <article class="identity">
+    <div>
+      <strong>{{g.user.email}}</strong>
+      <p>{{'Accès administrateur' if g.admin else 'Accès actif jusqu’au '~fmt(g.user.end) if g.active else 'Abonnement expiré' if g.user.end else 'Aucun abonnement actif'}}</p>
+      {% if g.user.plan %}<p>Demande de {{g.user.plan}} mois en attente de validation.</p>{% endif %}
+    </div>
+    <form method="post" action="/compte" class="actions">{{csrf()}}<a class="btn" href="{{'/admin' if g.admin else '/abonnements'}}">{{'Administration' if g.admin else 'Voir les offres'}} {{icon(8)}}</a><button class="ghost">Déconnexion</button></form>
+  </article>
+  {% if g.active %}<section id="bankroll"><h2>Ma bankroll<em>.</em></h2>{% include 'bankroll.html' %}</section>
+  {% else %}<div class="notice"><div>{{icon(7)}}<h3>Suivi personnel</h3></div><p>Un abonnement actif permet de consulter les analyses, de définir ta bankroll et de suivre tes résultats.</p><a href="/#public">Voir le prono gratuit {{icon(8)}}</a></div>{% endif %}
+</div>

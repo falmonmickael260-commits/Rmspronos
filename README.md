@@ -1,4 +1,14 @@
-# RmsPronos
+# RmsPronos · Studio V5
+
+Site multipage en français, avec un journal public, des pronostics gratuits et réservés, un espace de suivi et une administration partagée. Les deux formules coûtent 6,99 € pour un mois et 19,99 € pour trois mois. L’équipe valide les droits manuellement. Aucun moyen de paiement n’est installé.
+
+- [Installation, sauvegardes et déploiement](DEPLOIEMENT.md)
+- [Veille et validation des actualités](NEWS.md)
+- [Sources des 20 articles initiaux](SOURCES.md)
+- [Activation des bannières animées facultatives](bannieres/README.md)
+
+## Essai local
+
 Python 3.11+ sous Linux avec fuseaux horaires installés. Dans le dossier extrait, exécuter dans un terminal privé
 
     python3 -m venv .venv
@@ -8,15 +18,15 @@ Python 3.11+ sous Linux avec fuseaux horaires installés. Dans le dossier extrai
     python app.py admin
     python app.py
 
-Choisir deux e-mails distincts avant l'ouverture des inscriptions et deux mots de passe uniques de 12 caractères minimum. Aucun compte préinstallé. Ouvrir http://localhost:3000/connexion puis /admin. Ne jamais partager la base rms.db. Les sessions sont invalidées à chaque redémarrage.
+Choisir deux e-mails distincts avant l'ouverture des inscriptions et deux mots de passe uniques de 12 caractères minimum. Aucun compte préinstallé. Ouvrir http://localhost:3000/connexion puis /admin. Ne jamais partager la base rms.db. Sans SECRET_KEY stable, les sessions sont invalidées à chaque redémarrage.
 
 Les membres s'inscrivent puis demandent une durée dans Abonnements. Une demande ne donne aucun droit. Dans Administration, sélectionner la durée puis Valider pour activer ou prolonger à partir de la date de fin. Chaque validation ajoute la durée choisie. Révoquer coupe l'accès aux prochaines requêtes. Les dates sont en heure de Paris. Les pronostics sont classés par date de rencontre. Aucun paiement, prélèvement ou envoi de mail.
 
-Avant production
+## Avant production
 - Isoler le port 3000 derrière un proxy HTTPS, lancer avec HTTPS=1 et configurer le proxy pour limiter les requêtes par IP réelle. Sans configuration adaptée le serveur partage la limite de 15 tentatives par 10 minutes entre les clients du proxy.
 - Prévoir stockage persistant, sauvegardes chiffrées, audit, mises à jour, double authentification des administrateurs, vérification des adresses et récupération de compte.
 - Compléter mentions légales, confidentialité, CGV, conformité locale et contrôle d'âge. La case 18+ est déclarative. Vérifier les conditions de chaque prestataire avant intégration.
-- Configurer le domaine final, les URL canoniques, le sitemap et le suivi d'indexation. Seules les pages publiques de présentation visent le référencement.
+- Renseigner SITE_URL avec le domaine HTTPS final, contrôler les URL canoniques et le sitemap. Seuls l’accueil, le journal, les rubriques et les abonnements sont indexables.
 
 Pour programmer le compte à rebours, cocher Pari du jour sur une publication. Le sport et l’heure sont publics le jour du match (Paris) jusqu’au coup d’envoi. Une seule sélection par date. Pour la retirer, décocher et publier à nouveau.
 
@@ -42,5 +52,22 @@ Dans Mon compte, ouvrir Historique et résultats. Le mode Automatique reprend le
 
 Accueil · Les résultats du jour défilent toutes les 4,5 secondes dès deux résultats. Jour de la rencontre en heure de Paris. Les noms, sports, horaires, rubriques et résultats sont publics après validation et début du match, y compris pour les VIP. Les statistiques agrègent toutes les publications clôturées, hors brouillons. En cas de correction, les chiffres changent au prochain chargement.
 
-## Motion design
-Anime.js 3.2.2 (licence MIT jointe) fonctionne localement. L’intro apparaît à la première visite sur l’accueil dans un nouvel onglet. Le pied de page permet de couper les effets et de suspendre le carrousel. Après réactivation, les effets d’entrée reviennent à la prochaine navigation. La préférence système de réduction des animations est prioritaire. Les données de démonstration de la vidéo ne font pas partie du site.
+## Création et animation
+
+Le site sert localement GSAP et ScrollTrigger 3.13.0 sous [licence standard GreenSock](https://gsap.com/standard-license/). Les polices sont Anton, DM Sans, Barlow Condensed et Yellowtail. Les licences figurent à la racine du projet. Les portraits sportifs et les illustrations du journal ont été générés pour cette création. Ce sont des illustrations génériques. Elles ne documentent pas les rencontres citées dans les articles.
+
+L’introduction apparaît une seule fois à l’ouverture de l’accueil dans un onglet. Le pied de page permet de la revoir et de désactiver les animations. La préférence système de réduction des animations est prioritaire. Sur mobile, balayer le visuel ou toucher le nom d’un sport pour changer d’affiche.
+
+## Tests
+
+Les tests s’exécutent sur des bases temporaires. Après installation des dépendances de l’application, les commandes suivantes vérifient le serveur puis les parcours Chromium avec et sans animations.
+
+```sh
+python -m unittest discover -s tests -v
+python -m pip install playwright
+python -m playwright install chromium
+python tests/smoke_browser.py
+python tests/smoke_browser.py --motion
+```
+
+Le contrôle couvre la veille simulée, la modération, les droits d’accès, les publications, les résultats et le budget. Les mesures de terrain des Core Web Vitals et les essais sur appareils physiques restent à faire sur le domaine final.

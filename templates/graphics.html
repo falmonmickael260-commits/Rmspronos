@@ -1,0 +1,45 @@
+{% macro brand() -%}
+<span class="brand"><svg aria-hidden="true" viewBox="0 0 52 42" fill="currentColor"><path d="M12 2H42Q54 2 50 14L49 17Q47 24 38 25L45 40H31L22 19H34Q37 19 38 15Q39 12 35 12H3Z M9 17H21L13 40H1Z"/></svg>RMS<span>PRONOS</span></span>
+{%- endmacro %}
+{% macro icon(i) -%}
+<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="{{[
+'M2 18L9 11L13 15L22 5M14 5H22V13',
+'M14 2Q16 9 10 11L9 6Q1 14 7 20Q12 25 18 19Q23 13 14 2ZM12 21Q8 19 13 14Q18 19 12 21',
+'M12 2L21 6V12Q20 19 12 22Q4 19 3 12V6ZM8 12L11 15L16 9',
+'M3 8L8 3H16L21 8L12 21ZM3 8H21M9 8L12 21L15 8L12 3Z',
+'M2 5L7 11L12 3L17 11L22 5L19 17H5ZM6 21H18',
+'M4 21V19Q4 14 12 14Q20 14 20 19V21M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7',
+'M3 12H21M14 5L21 12L14 19',
+'M5 10H19V21H5ZM8 10V7A4 4 0 1 1 16 7V10M12 15V17',
+'M5 19L19 5M6 5H19V18',
+'M12 3V21M5 14L12 21L19 14',
+'M3 12H21M10 5L3 12L10 19',
+'M8 5V19M16 5V19',
+'M7 4L19 12L7 20Z',
+'M5 5L19 19M5 19L19 5',
+'M3 7H21M3 16H17',
+'M4 12L10 18L21 6',
+'M12 3V21M3 12H21',
+'M4 11A8 8 0 1 1 6 18M4 5V11H10',
+'M3 13Q12 1 21 13Q12 24 3 13M15 13A3 3 0 1 1 9 13A3 3 0 1 1 15 13'
+][i]}}"/></svg>
+{%- endmacro %}
+{% macro discipline(i) -%}
+<svg class="discipline" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round">
+{% if i<3 %}<circle cx="16" cy="16" r="13.5"/>{% endif %}
+<path d="{{[
+'M16 9l6.5 4.7-2.5 7.6h-8l-2.5-7.6Z M16 9V5L12 3M16 5L20 3 M9.5 13.7L5 12L3 16M5 12L6 7M22.5 13.7L27 12L29 16M27 12L26 7M12 21.3L9 25L11 28M9 25L5 24M20 21.3L23 25L21 28M23 25L27 24',
+'M3 12Q18 16 19 3M13 29Q15 16 29 20',
+'M4 22L28 10M10 4L22 28M5 8Q18 12 12 29M20 3Q15 19 27 24',
+'M7 4L18 24H29V28H16L4 6ZM27 4L18 20M24 3L16 17M12 24L10 28H3V24Z'
+][i]}}"/></svg>
+{%- endmacro %}
+{% macro signature() %}
+<span class="signature-art">On gagne ensemble<svg viewBox="0 0 276 28" aria-hidden="true"><path fill="currentColor" d="M1 22Q67 7 166 4L155 3Q230 -2 275 7L264 10L273 11L243 15L246 13Q133 9 39 22L53 19L6 27L17 23Z"/></svg></span>
+{% endmacro %}
+{% macro sport_filters(sports,selected,path) %}
+<nav class="filters-sport" aria-label="Filtrer par sport">
+<a href="{{path}}" {{'aria-current=page' if not selected}}>Tous</a>
+{% for s in sports %}<a href="{{path}}?sport={{s}}" {{'aria-current=page' if selected==s}}>{{discipline(loop.index0)}}{{s}}</a>{% endfor %}
+</nav>
+{% endmacro %}

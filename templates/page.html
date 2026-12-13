@@ -1,69 +1,108 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{title}} | RmsPronos – Pronostics sportifs et analyses</title>
-<meta name="description" content="{{title}} RmsPronos. Retrouvez les analyses de football, tennis, basket et hockey et les quatre rubriques réservées aux abonnés.">
-{% if title not in ['Accueil','Abonnements','Rubriques'] %}<meta name="robots" content="noindex">{% endif %}
-<link rel="icon" href="/static/mark.svg"><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/motion.css"><script defer src="/static/anime.min.js"></script><script defer src="/static/main.js"></script><script defer src="/static/motion.js"></script></head>
-<body data-end="{{g.user.end if (rows is defined or (title=='Mon compte' and g.active)) and not g.admin else 0}}">
-{% macro csrf() %}<input type=hidden name=token value="{{session.token}}">{% endmacro %}
-{% macro icon(i) %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{['M2 18L9 11L13 15L22 5M14 5H22V13','M14 2Q16 9 10 11L9 6Q1 14 7 20Q12 25 18 19Q23 13 14 2ZM12 21Q8 19 13 14Q18 19 12 21','M12 2L21 6V12Q20 19 12 22Q4 19 3 12V6ZM8 12L11 15L16 9','M3 8L8 3H16L21 8L12 21ZM3 8H21M9 8L12 21L15 8L12 3Z','M2 5L7 11L12 3L17 11L22 5L19 17H5ZM6 21H18','M4 20V18Q4 13 12 13Q20 13 20 18V20ZM16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7','M4 12H20M14 6L20 12L14 18','M5 10H19V21H5ZM8 10V7A4 4 0 1 1 16 7V10M12 15V17'][i]}}"/></svg>{% endmacro %}
-<div id="loader" aria-hidden="true"><canvas id="kickoff" width="900" height="580"></canvas><div class=ident><div class=slashes><u></u><u></u><u></u></div><div class=word>RMS<span>PRONOS</span></div></div><div class="signature"><div class="motto">On gagne ensemble</div><div class="tennis"></div></div></div>
-<header><div class="wrap bar"><a class="brand" href="/"><i></i>RMS<span>PRONOS</span></a>
-<nav>{% for url,label in [('/','Accueil'),('/pronostics','Pronostics'),('/rubriques','Rubriques'),('/abonnements','Abonnements')] %}<a class="{{'on' if request.path==url}}" href="{{url}}">{{label}}</a>{% endfor %}</nav>
-<a href="{{'/compte' if g.user else '/connexion'}}">{{icon(5)}} {{'Compte' if g.user else 'Connexion'}}</a>
-<a class="btn" href="{{'/admin' if g.admin else '/pronostics' if g.active else '/abonnements'}}">{{icon(4)}} {{'Admin' if g.admin else 'Mes pronos' if g.active else "S’abonner"}}</a></div></header>
-<main>
-{% if title=='Accueil' %}
-<section class="hero"><canvas id="trails" aria-hidden="true"></canvas><div class="wrap"><small>Analyses & pronostics sportifs</small>
-<h1><span class=headline>Vos pronos.</span><span class=headline>Notre expertise.</span></h1>
-<p>Foot, tennis, basket et hockey. Retrouvez nos analyses<br class="wide"> et nos pronostics exclusifs en un seul endroit.</p>
-<div class="actions"><a class="btn" href="{{'/pronostics' if g.active else '/abonnements'}}">{{icon(4)}} {{'Mes pronostics' if g.active else 'S’abonner dès 6,99 €'}}</a><a class="btn ghost" href="#public">Prono gratuit {{icon(6)}}</a></div></div></section>
-<div class="sportbar"><div class="wrap">{% for sport in sports %}<a href="/pronostics?sport={{sport}}"><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><path d="{{['M16 9l7 5-3 8h-8l-3-8zM16 9V3M9 14l-5-2m19 2 5-2m-8 10 4 4m-12-4-4 4','M4 13Q18 15 18 3M14 29Q14 17 28 19','M3 16h26M16 3v26M7 6q12 10 0 20M25 6q-12 10 0 20','M9 9l7 12h7v3h-9L6 10m18-1-5 8M9 23h2'][loop.index0]}}"/></svg>{{sport}}</a>{% endfor %}</div></div>
+{% from 'graphics.html' import brand,icon,discipline,signature,sport_filters %}
+{% macro csrf() -%}<input type="hidden" name="token" value="{{session.token}}">{%- endmacro %}
+{% set home = title=='Accueil' %}
+{% set is_news = title=='Actualités' %}
+{% set is_admin = title=='Administration' %}
+{% set meta_title = 'RmsPronos | Pronostics et analyses sportives' if home else title~' | RmsPronos' %}
+{% set description = {
+'Accueil':'Analyses et pronostics sur le football, le tennis, le basket et le hockey sur glace. Découvrez le prono gratuit, les résultats et le bilan de RmsPronos.',
+'Abonnements':'Comparez les abonnements RmsPronos de 1 et 3 mois pour accéder aux analyses détaillées et à votre suivi personnel de bankroll.',
+'Actualités':'Suivez l’actualité du football, du tennis, du basket et du hockey sur glace. Des résumés en français et des liens vers les sources.',
+'Rubriques':'Retrouvez les quatre rubriques de RmsPronos, de la branche montante aux paris fun, safe et ultra safe. Consultez nos analyses par sport.'
+}.get(title,'Votre espace RmsPronos. Analyses, pronostics, suivi des résultats et gestion de votre budget sportif.') %}
+{% set primary = [('/','Accueil'),('/pronostics','Pronostics'),('/actualites','Actualités'),('/rubriques','Rubriques'),('/abonnements','Abonnements')] %}
+{% set account = '/compte' if g.user else '/connexion' %}
+{% set cta = '/admin' if g.admin else '/pronostics' if g.active else '/abonnements' %}
+{% set cta_label = 'Admin' if g.admin else 'Mes pronos' if g.active else 'S’abonner' %}
+{% macro menu() %}{% for path,name in primary %}
+<a href="{{path}}" {% if request.path==path or (path=='/pronostics' and request.path.startswith('/pronostics/')) %}aria-current="page"{% endif %}>{{name}}</a>
+{% endfor %}{% endmacro %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c0c0c">
+  <title>{{meta_title}}</title>
+  <meta name="description" content="{{description}}">
+  {% if canonical %}
+  <link rel="canonical" href="{{canonical}}">
+  <meta property="og:url" content="{{canonical}}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RmsPronos">
+  <meta property="og:title" content="{{meta_title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:image" content="{{site_url}}{{asset('img/partage.jpg')}}">
+  <meta property="og:image:alt" content="RmsPronos · Le sport décrypté">
+  <meta name="twitter:card" content="summary_large_image">
+  {% else %}<meta name="robots" content="noindex,nofollow">{% endif %}
+  <link rel="icon" href="{{asset('mark.svg')}}">
+  <link rel="preload" href="{{asset('fonts/display.woff2')}}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{asset('style.css')}}">
+  <link rel="stylesheet" href="{{asset('motion.css')}}">
+  {% if home %}<link rel="stylesheet" href="{{asset('intro.css')}}">{% endif %}
+  {% if is_admin %}<link rel="stylesheet" href="{{asset('studio.css')}}">{% endif %}
+  <script defer src="{{asset('vendor/gsap.min.js')}}"></script>
+  {% if home or is_news or title=='Rubriques' %}<script defer src="{{asset('vendor/ScrollTrigger.min.js')}}"></script>{% endif %}
+  <script defer src="{{asset('main.js')}}"></script>
+  <script defer src="{{asset('motion.js')}}"></script>
+  {% if home %}<script defer src="{{asset('intro.js')}}"></script>{% endif %}
+</head>
+<body data-end="{{g.user.end if g.user and g.active and not g.admin else 0}}" class="{{'home' if home else 'inside'}}">
+{% if home %}{% include 'intro.html' %}{% endif %}
+<a class="skip" href="#main">Aller au contenu</a>
+{% if banner %}
+<div class="banner">
+  <video muted playsinline loop preload="metadata" aria-hidden="true">
+    {% if banner_mobile %}<source src="{{asset('banner-mobile.mp4')}}" type="video/mp4" media="(max-width: 700px)">{% endif %}
+    <source src="{{asset('banner.mp4')}}" type="video/mp4">
+  </video>
+  <button type="button" class="plain" aria-label="Lire la bannière" hidden>{{icon(11)}}{{icon(12)}}</button>
+</div>
 {% endif %}
-<div class="wrap content">
-{% if title=='Accueil' and pick and kick>now %}
-<section id="daily" data-kick="{{kick}}" data-now="{{now}}">
-<div><small>Pari du jour</small><strong>{{sports[pick.sport]}} · Début à {{pick.kick[11:16]}} (Paris)</strong></div>
-<div role="timer" aria-label="Temps avant le début du match">{% for unit in ['heures','minutes','secondes'] %}<div><span>– –</span>{{unit}}</div>{% endfor %}</div>
-<a class="btn" href="{{'#public-'~pick.id if pick.id in public_ids else '/pronostics#pari-'~pick.id if g.active else '/abonnements'}}">{{'Voir le pronostic' if g.active or pick.id in public_ids else 'Accès abonné'}} {{icon(6 if g.active or pick.id in public_ids else 7)}}</a>
-</section>
+<header class="masthead">
+  <div class="wrap bar">
+    <a class="brand-link" href="/" aria-label="RmsPronos, accueil">{{brand()}}</a>
+    <nav class="primary" aria-label="Navigation principale">{{menu()}}</nav>
+    <div class="user-links">
+      <a class="account" href="{{account}}" aria-label="{{'Mon compte' if g.user else 'Connexion'}}">{{icon(5)}}<span>{{'Mon compte' if g.user else 'Connexion'}}</span></a>
+      <a class="btn" href="{{cta}}">{{icon(4)}}{{cta_label}}</a>
+      <button type="button" class="plain menu-open" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false">{{icon(14)}}</button>
+    </div>
+  </div>
+</header>
+<dialog id="menu" aria-label="Menu de navigation">
+  <div class="wrap">
+    <div class="bar">{{brand()}}<button class="plain menu-close" aria-label="Fermer le menu" autofocus>{{icon(13)}}</button></div>
+    <nav aria-label="Navigation mobile">{{menu()}}</nav>
+    <div class="actions"><a href="{{account}}">{{icon(5)}}{{'Mon compte' if g.user else 'Connexion'}}</a><a href="{{cta}}" class="btn">{{icon(4)}}{{cta_label}}</a></div>
+    {{signature()}}
+  </div>
+</dialog>
+<main id="main">
+{% for m in get_flashed_messages() %}<div class="wrap"><p role="alert">{{m}}</p></div>{% endfor %}
+{% if home %}{% include 'home.html' %}
+{% elif is_news %}{% include 'journal.html' %}
+{% elif title=='Rubriques' %}{% include 'rubriques.html' %}
+{% elif title=='Abonnements' %}{% include 'abonnements.html' %}
+{% elif title in ['Connexion','Inscription'] %}{% include 'auth.html' %}
+{% elif title=='Mon compte' %}{% include 'compte.html' %}
+{% elif is_admin %}<div class="wrap content">{% include 'admin.html' %}</div>
+{% elif title=='Erreur' %}
+<section class="wrap content error"><small>Erreur {{error_code}}</small><h1>{{error_title}}</h1><p>{{error_message}}</p><div class="actions"><a class="btn" href="/">Retour à l’accueil {{icon(6)}}</a>{% if error_code==403 %}<a href="{{account}}">Mon espace {{icon(5)}}</a>{% endif %}</div></section>
+{% elif rows is defined %}{% include 'pronos.html' %}
 {% endif %}
-{% if title=='Accueil' %}
-{% include 'results.html' %}
-<section id="public">
-<h2>{{'Pronos publics' if free|length>1 else 'Prono public'}} <em>Gratuit</em></h2>
-{% for p in free %}
-{% include 'tip.html' %}
-{% else %}<div class="empty"><b>{{icon(2)}}</b><div><strong>Prochaine analyse à venir</strong><p>Accès libre, sans compte ni abonnement.</p></div>{% if g.admin %}<a class=btn href="/admin?view=write&free=1">＋ Créer</a>{% endif %}</div>{% endfor %}
-</section>
-{% endif %}
-{% for m in get_flashed_messages() %}<p role=alert>{{m}}</p>{% endfor %}
-{% if title in ['Accueil','Rubriques'] %}
-<div class="heading"><h2>Nos rubriques</h2><a href="/pronostics">Tous les pronos {{icon(6)}}</a></div>
-<div class="grid">{% for c in cats %}<a class="card c{{loop.index0}}" href="/pronostics/{{slugs[loop.index0]}}"><b>{{icon(loop.index0)}}</b>{{icon(6)}}<h3>{{c}}</h3>{{['Suivez chaque étape de la série.','Des scénarios plus audacieux.','Nos sélections prudentes.','Nos choix les plus prudents.'][loop.index0]}}</a>{% endfor %}</div>
-<p>« Safe » et « ultra safe » désignent nos catégories d’analyse. Aucun pari n’est garanti.</p>
-{% if title=='Rubriques' %}<h2>Nos sports</h2><div class="actions">{% for s in sports %}<a class="btn ghost" href="/pronostics?sport={{s}}">{{s}}</a>{% endfor %}</div>{% endif %}
-{% elif title!='Administration' %}<div class=subhead><small>{{'Espace VIP' if rows is defined else 'RmsPronos'}}</small><h2>{{title}}</h2></div>{% endif %}
-{% if title=='Abonnements' %}
-<p>Les quatre sports et toutes les rubriques sont inclus. Activation manuelle, sans prélèvement automatique.</p>
-<div class="plans">{% for n,price in [(1,'6,99'),(3,'19,99')] %}<article><small>{{n}} mois</small><h2>{{price}} €</h2>
-<p>{{'6,66 € par mois en moyenne' if n==3 else 'Un mois, sans engagement'}}</p><ul><li>Les quatre sports et les quatre rubriques</li><li>Pronostics et analyses détaillés</li><li>Résultats des sélections</li></ul>
-{% if not g.user %}<a class="btn" href="/inscription">Créer mon compte {{icon(6)}}</a>{% elif not g.admin %}<form method=post>{{csrf()}}<button name=plan value="{{n}}">Demander {{n}} mois</button></form>{% endif %}</article>{% endfor %}</div>
-<p>Paiements en ligne indisponibles. Apple Pay, Google Pay, Stripe et PayPal sont envisagés.</p>
-{% elif title in ['Connexion','Inscription'] %}
-<article class="login"><form method=post>{{csrf()}}<label>E-mail<input type=email name=email required maxlength=254></label><label>Mot de passe<input name=pw type=password required minlength=12 maxlength=256 placeholder="12 caractères minimum"></label>
-{% if title=='Inscription' %}<label><input type=checkbox name=adult required> Je certifie avoir au moins 18 ans.</label><button>Créer mon compte</button> <a href="/connexion">Déjà inscrit ?</a>{% else %}<button>Se connecter</button> <a href="/inscription">Créer un compte</a>{% endif %}</form></article>
-
-{% elif title=='Mon compte' %}
-
-<article>{{g.user.email}}<p>{{'Administrateur' if g.admin else 'Accès actif jusqu’au '+fmt(g.user.end) if g.active else 'Abonnement expiré' if g.user.end else 'Aucun abonnement actif'}}</p>
-{% if g.user.plan %}<p>Demande de {{g.user.plan}} mois en attente de validation.</p>{% endif %}
-<form method=post>{{csrf()}}<a class=btn href="{{'/admin' if g.admin else '/abonnements'}}">{{'Administration' if g.admin else 'Voir les offres'}}</a> <button class=ghost>Déconnexion</button></form></article>
-{% if g.active %}<section id="bankroll"><h2>Ma bankroll</h2>{% include 'bankroll.html' %}</section>{% endif %}
-{% elif title=='Administration' %}{% include 'admin.html' %}
-{% elif rows is defined %}
-<a class="wallet" href="/compte#bankroll">Ma bankroll <strong>{{(g.bank.balance|amount ~ ' €') if g.bank else 'Définir mon budget'}}</strong>{{icon(6)}}</a>
-<div class=tabs><a href="/pronostics" class="{{'selected' if title=='Pronostics'}}">Tous les pronos</a>{% for c in cats %}<a class="{{'selected' if title==c}}" href="/pronostics/{{slugs[loop.index0]}}">{{c}}</a>{% endfor %}</div>
-<div class=actions><a class="btn {{'ghost' if request.args.get('sport')}}" href="{{request.path}}">Tous</a>{% for s in sports %}<a class="btn {{'ghost' if request.args.get('sport')!=s}}" href="?sport={{s}}">{{s}}</a>{% endfor %}{% if g.admin %}<a class=btn href="/admin?view=write&cat={{cats.index(title) if title in cats else 0}}&sport={{request.args.get('sport','')}}">＋ Publier ici</a>{% endif %}</div>
-{% for p in rows %}{% include 'tip.html' %}{% else %}<p>Aucun pronostic publié pour cette sélection.</p>{% endfor %}
-{% endif %}
-</div></main><footer class=wrap><button id=fx class=ghost hidden>Animations</button>18+ · Jouer comporte des risques de dépendance et de pertes financières. <a href="https://www.joueurs-info-service.fr/">Joueurs Info Service →</a></footer></body></html>
+</main>
+<footer>
+  <div class="wrap">
+    <div class="footline"><a href="/" aria-label="RmsPronos, accueil">{{brand()}}</a>
+      <nav aria-label="Pied de page">{{menu()}}</nav><a href="#main" class="top" aria-label="Haut de page">{{icon(9)}}</a>
+    </div>
+    <div class="footline tools">
+      <p><b>18+</b> Jouer comporte des risques de dépendance et de pertes financières. <a href="https://www.joueurs-info-service.fr/">Joueurs Info Service {{icon(8)}}</a></p>
+      <div class="actions">{% if home %}<button type="button" class="plain" data-replay hidden>{{icon(17)}} Revoir l’intro</button>{% endif %}<button id="fx" class="plain" type="button" hidden>Animations</button></div>
+    </div>
+  </div>
+</footer>
+</body></html>

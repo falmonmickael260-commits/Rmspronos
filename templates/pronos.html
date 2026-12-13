@@ -1,0 +1,21 @@
+{% set selected = request.args.get('sport','') %}
+{% set suffix = '?sport='~selected if selected in sports else '' %}
+<section class="wrap content private">
+  <div class="heading">
+    <div><small class="eyebrow">Espace abonné</small><h1>{{title}}<em>.</em></h1></div>
+    <a class="wallet" href="/compte#bankroll">Ma bankroll <strong>{{(g.bank.balance|amount ~ ' €') if g.bank else 'Définir mon budget'}}</strong>{{icon(8)}}</a>
+  </div>
+  <nav class="tabs" aria-label="Rubriques">
+    <a href="/pronostics{{suffix}}" class="{{'selected' if title=='Pronostics'}}">Tous les pronos</a>
+    {% for c in cats %}<a class="{{'selected' if title==c}}" href="/pronostics/{{slugs[loop.index0]}}{{suffix}}">{{icon(loop.index0)}} {{c}}</a>{% endfor %}
+  </nav>
+  <div class="line">
+    {{sport_filters(sports,selected,request.path)}}
+    {% if g.admin %}<a class="btn" href="/admin?view=write&amp;cat={{cats.index(title) if title in cats else 0}}&amp;sport={{selected if selected in sports else ''}}">{{icon(16)}} Publier ici</a>{% endif %}
+  </div>
+  <div class="picks">
+    {% for p in rows %}{% include 'tip.html' %}
+    {% else %}<div class="empty">{{discipline(sports.index(selected) if selected in sports else 0)}}Aucun pronostic publié pour cette sélection.</div>{% endfor %}
+  </div>
+  <p class="info">Aucun pari n’est garanti. Ne mise que ce que tu peux te permettre de perdre.</p>
+</section>

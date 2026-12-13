@@ -1,0 +1,48 @@
+{% macro date_fr(date) -%}
+<time datetime="{{date}}">{{date[8:]|int}} {{['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'][date[5:7]|int-1]}} {{date[:4]}}</time>
+{%- endmacro %}
+{% set seen = [] %}
+{% macro story(item, mode='row') %}
+  {% set index = seen.count(item.sport) %}
+  {% set _ = seen.append(item.sport) %}
+  {% set thumb = 'img/'~item.sport|lower~'-'~(index%4)~'.webp' %}
+  <article class="story {{mode}}">
+    <a href="{{item.url}}" target="_blank" rel="noopener noreferrer">
+      <div class="photo" data-mask><img src="{{asset(thumb)}}" alt="" loading="{{'eager' if not home and mode=='feature' else 'lazy'}}" width="832" height="466"></div>
+      <div class="storytext">
+        <div class="byline"><b>{{item.sport}}</b>{{date_fr(item.date)}}</div>
+        <h3>{{item.title}}</h3>
+        {% if not home or mode=='feature' %}<p>{{item.summary}}</p>{% endif %}
+        <span class="source">{{item.source}} {{icon(8)}}<span class="sr"> (article original, nouvel onglet)</span></span>
+      </div>
+    </a>
+  </article>
+{% endmacro %}
+<section class="journal {{'digest' if home}}" id="actualites">
+  <div class="wrap content">
+  {% if home %}
+    <div class="heading">
+      <h2 data-title>À la une<em>.</em></h2>
+      <a class="textlink" href="/actualites">Toutes les actus {{icon(8)}}</a>
+    </div>
+  {% else %}
+    <div class="heading news-heading">
+      <div><small class="eyebrow">Le journal sportif</small><h1>Actualités<em>.</em></h1></div>
+      {{sport_filters(sports,selected_sport,'/actualites')}}
+    </div>
+  {% endif %}
+  {% if articles %}
+    <div class="spread">
+      {{story(articles[0],'feature')}}
+      <div class="headlines">{% for item in articles[1:4] %}{{story(item,'brief')}}{% endfor %}</div>
+    </div>
+    {% if not home and articles|length>4 %}
+    <div class="archive">
+      <h2 data-title>Le fil<em>.</em></h2>
+      {% for item in articles[4:] %}{{story(item)}}{% endfor %}
+    </div>
+    {% endif %}
+  {% else %}<p>Aucun article vérifié à afficher pour le moment.</p>{% endif %}
+  <p class="credits">Illustrations originales générées par IA · Veille via <a href="https://www.gdeltproject.org/" rel="noopener">The GDELT Project</a></p>
+  </div>
+</section>

@@ -1,0 +1,30 @@
+<dialog id="loader" aria-label="RMS Pronos. On gagne ensemble."
+        data-stadium="{{asset('stadium.webp')}}"
+        data-foot="{{asset('img/kickoff-foot.webp')}}"
+        data-tennis="{{asset('img/kickoff-tennis.webp')}}">
+  <div class="opening" aria-hidden="true">
+    <div class="opening-pitch">
+      <div class="opening-stands"><canvas width="0" height="0"></canvas></div>
+      <canvas id="kickoff" width="0" height="0"></canvas>
+    </div>
+    <div class="opening-type">
+      <div class="opening-lockup">{{brand()}}</div>
+      <div class="opening-sign">{{signature()}}<canvas width="108" height="108"></canvas></div>
+    </div>
+  </div>
+  <div class="opening-controls">
+    <span class="opening-count" aria-hidden="true">0 %</span>
+    <span class="opening-track" aria-hidden="true"><span></span></span>
+    <button class="plain" type="button" autofocus>
+      Passer l’intro
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5L15 12 3 19ZM16 5H20V19H16Z"/></svg>
+    </button>
+  </div>
+  <svg class="opening-wipe" aria-hidden="true" viewBox="0 0 1000 1000" preserveAspectRatio="none">
+    <g transform="matrix(1 -.46 0 1 0 730)" fill="#ff5126">
+      <path d="M0 -88L157 -68 121 -83 346 -62 280 -78Q534 -59 679 -67L595 -51 1000 -87V78L881 69 923 85 654 62 682 72Q441 55 225 67L330 53 0 94Z"/>
+      <path d="M0 -128L384 -69 175 -93 254 -72 0 -99ZM517 -72Q770 -100 1000 -132V-111L816 -92 908 -97 524 -55ZM0 110Q253 75 486 62L134 97 202 94 0 127ZM567 70L1000 105V140L787 101 826 95Z"/>
+      <path d="M0 -143L220 -105 71 -121ZM0 -102L215 -68 0 -90ZM0 154L248 100 0 139ZM610 -100L1000 -171V-164ZM752 -73L1000 -107V-80ZM621 71L1000 97V116ZM890 147L1000 155V172Z"/>
+    </g>
+  </svg>
+</dialog>

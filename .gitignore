@@ -4,3 +4,6 @@
 .venv/
 __pycache__/
 *.pyc
+news_feeds.json
+.coverage
+.pytest_cache/
