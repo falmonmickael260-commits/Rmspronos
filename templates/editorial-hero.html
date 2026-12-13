@@ -1,0 +1,41 @@
+<section class="hero broadcast" aria-labelledby="titre-accueil">
+  <picture class="broadcast-photo">
+    <source media="(max-width: 700px)" srcset="{{ url_for('static', filename='terrain-mobile.webp') }}">
+    <img src="{{ url_for('static', filename='stadium.webp') }}" width="1800" height="1013" alt="" fetchpriority="high">
+  </picture>
+  <div class="wrap broadcast-body">
+    <div class="broadcast-copy">
+      <small class="eyebrow">Analyses sportives <span>RMS / 01</span></small>
+      <h1 id="titre-accueil"><span class="headline">Au bord</span><span class="headline">du terrain.</span></h1>
+      <p>Football, tennis, basket, hockey. Les analyses de la rédaction, les résultats et les actus, au même endroit.</p>
+      <div class="actions">
+        <a class="btn" href="#public">Voir les analyses gratuites {{icon(6)}}</a>
+        <a class="btn ghost" href="{{ '/pronostics' if g.active else '/actualites' }}">{{ 'Mes pronostics' if g.active else 'Les actualités' }}</a>
+      </div>
+    </div>
+    <div class="broadcast-frame" aria-hidden="true">
+      <div class="broadcast-caption"><span>RMS · BORD TERRAIN</span><span>CAM 01 <i></i></span></div>
+      <svg class="broadcast-field" viewBox="0 0 540 330" fill="none">
+        <g class="field-markings">
+          <path d="M92 42h356l80 246H12L92 42Z M270 42v246 M66 124h83L127 203H40 M474 124h-83l22 79h87 M55 158h39l-6 16H49 M485 158h-39l6 16h39"/>
+          <ellipse cx="270" cy="158" rx="56" ry="48"/>
+          <path d="M12 305h516m-516-4v8m516-8v8M92 24h356M92 20v8m356-8v8"/>
+        </g>
+        <path class="field-vector" d="M64 242 197 183 275 219 435 83m-26 3 26-3-7 25"/>
+        <circle class="field-marker" cx="197" cy="183" r="8"/><circle class="field-marker" cx="275" cy="219" r="8"/>
+      </svg>
+      <div class="broadcast-caption"><span>01 — 04 / NOS DISCIPLINES</span><span>FR / PARIS</span></div>
+    </div>
+  </div>
+</section>
+<nav class="sportbar" aria-label="Pronostics par discipline">
+  <div class="wrap">
+    {% for sport in sports %}
+    <a href="{{ url_for('posts', sport=sport) }}">
+      <span class="sport-number" aria-hidden="true">0{{loop.index}}</span>
+      <span>{{'Football' if sport == 'Foot' else sport}}</span>
+      {{icon(6)}}
+    </a>
+    {% endfor %}
+  </div>
+</nav>

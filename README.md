@@ -44,3 +44,26 @@ Accueil · Les résultats du jour défilent toutes les 4,5 secondes dès deux r�
 
 ## Motion design
 Anime.js 3.2.2 (licence MIT jointe) fonctionne localement. L’intro apparaît à la première visite sur l’accueil dans un nouvel onglet. Le pied de page permet de couper les effets et de suspendre le carrousel. Après réactivation, les effets d’entrée reviennent à la prochaine navigation. La préférence système de réduction des animations est prioritaire. Les données de démonstration de la vidéo ne font pas partie du site.
+
+## Le journal des terrains
+
+L'accueil montre la dernière brève disponible pour chacun des quatre sports.
+Sur /actualites, les filtres Football, Tennis, Basket et Hockey fonctionnent
+sans JavaScript. Les titres sont reformulés, les résumés sont rédigés pour
+RmsPronos et les dessins tactiques sont originaux. Les liens renvoient à la
+ligue, à la fédération ou au club qui a publié l'information, sans reprise de
+leurs photos ou de leurs articles.
+
+Pour ajouter une brève, éditer data/actualites.json : indiquer le sport
+(Foot, Tennis, Basket ou Hockey), la **date de publication** (AAAA-MM-JJ),
+le titre, un court résumé original, la source nommée et l'URL HTTPS directe
+vers la publication. Vérifier le texte et la date avant de publier.
+Les doublons par URL et les dates futures sont ignorés. Si une nouvelle
+source est validée, ajouter son domaine à la liste dans editorial.py.
+La sélection est éditoriale ; aucun flux externe n'est activé par défaut.
+Le site conserve les brèves vérifiées même si une source ne répond plus,
+et affichera la date d'origine, pas une fausse date de mise à jour.
+
+L’intro existante est conservée ; on peut la passer au clavier (Échap) ou
+au toucher. Le réglage « Désactiver les animations » et la préférence de
+réduction du mouvement du navigateur restent prioritaires.

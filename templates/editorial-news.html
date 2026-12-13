@@ -1,0 +1,71 @@
+{% macro art(sport) %}
+<svg viewBox="0 0 360 170" preserveAspectRatio="xMidYMid slice" class="desk-art" aria-hidden="true" focusable="false">
+  <path class="desk-grid" d="M0 22H360M0 65H360M0 108H360M0 151H360M62 0v170m54-170v170m54-170v170m54-170v170m54-170v170m54-170v170"/>
+  {% if sport == 'Foot' %}
+  <g transform="translate(116 15) rotate(-13 135 72)">
+    <path d="M3 32h247l32 99H-29L3 32Zm121 0v99M-7 63h54l-14 40h-55m282-40h-54l14 40h55"/>
+    <ellipse cx="124" cy="82" rx="36" ry="25"/>
+    <path class="art-trace" d="m3 116 78-36 59 19 84-49m-22 0h22l-5 19"/>
+  </g>
+  {% elif sport == 'Tennis' %}
+  <g transform="translate(130 5) rotate(-23 110 75)">
+    <path d="M7 39h219l23 89H-16L7 39Zm-8 22h234M-9 106h249M117 39v89M55 61v45m119-45v45"/>
+    <path class="art-trace" d="M31 117Q146 2 204 58m-20 1 20-1-8-17"/>
+    <circle cx="31" cy="117" r="7"/>
+  </g>
+  {% elif sport == 'Basket' %}
+  <g transform="translate(120 8) rotate(-15 110 82)">
+    <path d="M0 27h235v110H0ZM116 27v110M0 63h47v38H0m235-38h-47v38h47M0 39Q106 82 0 125m235-86q-106 43 0 86"/>
+    <circle cx="116" cy="82" r="26"/>
+    <path class="art-trace" d="M106 119 141 75 182 88 215 57m-17 1 17-1-5 17"/>
+  </g>
+  {% else %}
+  <g transform="translate(102 16) rotate(-16 120 79)">
+    <rect x="3" y="24" width="249" height="111" rx="26"/>
+    <path d="M89 25v110m80-110v110m-40-110v110M22 48v65m211-65v65"/>
+    <circle cx="129" cy="81" r="20"/><circle cx="55" cy="60" r="13"/><circle cx="55" cy="100" r="13"/>
+    <circle cx="202" cy="60" r="13"/><circle cx="202" cy="100" r="13"/>
+    <path class="art-trace" d="m62 110 67-30 47 28 44-56m-19 5 19-5-3 20"/>
+  </g>
+  {% endif %}
+</svg>
+{% endmacro %}
+{% macro stories(items) %}
+<div class="news-list">
+  {% for story in items %}
+  <article class="news-story" data-discipline="{{story.sport}}">
+    <div class="news-visual">{{art(story.sport)}}<span aria-hidden="true">{{'%02d'|format(loop.index)}}</span></div>
+    <div class="news-copy">
+      <div class="news-meta"><span>{{story.label}}</span><time datetime="{{story.date}}">{{story.displayed_date}}</time></div>
+      <h3>{{story.title}}</h3>
+      <p>{{story.summary}}</p>
+      <a class="news-source" href="{{story.url}}"><span>Source : {{story.source}}</span> {{icon(6)}}</a>
+    </div>
+  </article>
+  {% else %}
+  <p>Aucune actualité publiée dans cette discipline pour le moment.</p>
+  {% endfor %}
+</div>
+{% endmacro %}
+{% if title == 'Accueil' %}
+<section class="news-desk" id="actualites" aria-labelledby="desk-title">
+  <div class="desk-eyebrow"><span>RMS / LA RÉDACTION</span><span>01—04</span></div>
+  <div class="desk-heading">
+    <div><h2 id="desk-title">Le journal<br>des terrains.</h2><p>Quatre sports, des infos en français et un lien vers chaque source.</p></div>
+    <a class="news-action" href="{{url_for('news')}}">Toutes les actualités {{icon(6)}}</a>
+  </div>
+  {{stories(editorial)}}
+</section>
+{% else %}
+<section class="news-desk news-index" aria-labelledby="desk-title">
+  <div class="desk-eyebrow"><span>RMS / LA RÉDACTION</span><span>01—04</span></div>
+  <div class="desk-heading"><div><h1 id="desk-title">Le journal<br>des terrains.</h1><p>Les dernières actualités vérifiées de la rédaction. Retrouvez la publication originale sous chaque brève.</p></div></div>
+  <nav class="news-filter" aria-label="Filtrer les actualités">
+    <a href="{{url_for('news')}}" {% if not news_sport %}aria-current="page"{% endif %}>Tous</a>
+    {% for sport in sports %}
+    <a href="{{url_for('news',sport=sport)}}" {% if news_sport == sport %}aria-current="page"{% endif %}>{{'Football' if sport == 'Foot' else sport}}</a>
+    {% endfor %}
+  </nav>
+  {{stories(editorial)}}
+</section>
+{% endif %}

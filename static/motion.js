@@ -2,8 +2,19 @@
  const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
  const media=matchMedia('(prefers-reduced-motion: reduce)');
  const fx=$('#fx');
+ const skip=$('#skip-intro');
+ const closeIntro=()=>{
+  const loader=$('#loader');
+  if(loader)anime.remove([loader,...loader.querySelectorAll('*')]);
+  loader?.remove();
+  if(loader)window.dispatchEvent(new Event('rms:intro-ended'));
+  if(skip){
+   if(document.activeElement===skip)$('.skip-main')?.focus();
+   skip.hidden=true;
+  }
+ };
  let off=media.matches,first=true;
- try{off ||= localStorage.getItem('rms-motion')==='off';first=!sessionStorage.getItem('rms-intro');sessionStorage.setItem('rms-intro','1')}catch{}
+ try{off ||= localStorage.getItem('rms-motion')==='off';first=!sessionStorage.getItem('rms-intro');if($('.hero')&&!location.hash&&!off)sessionStorage.setItem('rms-intro','1')}catch{}
  document.body.classList.toggle('still',off);
  if(!window.anime)return;
  fx.hidden=media.matches;
@@ -15,7 +26,7 @@
   if(off){
    window.dispatchEvent(new Event('motionoff'));
    [...anime.running].forEach(anim=>{anim.seek(anim.duration);anim.pause()});
-   $('#loader')?.remove();
+   closeIntro();
   }
  }
  fx.onclick=()=>{toggle(!off);try{localStorage.setItem('rms-motion',off?'off':'on')}catch{}};
@@ -25,7 +36,12 @@
  if(intro){
   const loader=$('#loader');
   loader.classList.add('play');
-  setTimeout(()=>loader.remove(),3300);
+  if(skip){
+   skip.hidden=false;
+   skip.onclick=()=>{closeIntro();anime.remove('.hero small,.headline,.hero p,.hero .actions,.sportbar a');document.querySelectorAll('.hero small,.headline,.hero p,.hero .actions,.sportbar a').forEach(el=>{el.style.removeProperty('opacity');el.style.removeProperty('transform')});};
+   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!skip.hidden)skip.click()});
+  }
+  setTimeout(closeIntro,3300);
   anime.timeline({easing:'easeOutExpo'})
    .add({targets:'.slashes u',translateY:[48,0],opacity:[0,1],delay:anime.stagger(60),duration:490},480)
    .add({targets:'.word',clipPath:['inset(0 100% 0 0)','inset(0 0% 0 0)'],duration:600},610)
@@ -82,34 +98,7 @@
   requestAnimationFrame(frame);
  }
  const enter=(targets,d=0)=>anime({targets,translateY:[18,0],opacity:[0,1],duration:530,delay:anime.stagger(64,{start:d}),easing:'easeOutCubic',complete:a=>a.animatables.forEach(({target:t})=>{t.style.removeProperty('transform');t.style.removeProperty('opacity')})});
- if(!off)enter('.hero small,.headline,.hero p,.hero .actions,.sportbar a',delay);
- const canvas=$('#trails');
- if(canvas&&!off){
-  const ctx=canvas.getContext('2d');
-  const motes=Array.from({length:76},(_,i)=>({x:Math.random(),y:Math.random(),s:Math.random()*.55+.25,line:i%9===0}));
-  let start=performance.now()+delay;
-  function paint(now){
-   const t=(now-start)/1000;
-   if(t<0){requestAnimationFrame(paint);return}
-   const w=canvas.clientWidth,h=canvas.clientHeight;
-   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-   ctx.clearRect(0,0,w,h);
-   if(off||t>=4.8)return;
-   for(const p of motes){
-    const x=(p.x*w+t*110*p.s)%w,y=(p.y*h-t*55*p.s+h*2)%h;
-    if(w>700?x<w*.36:y>w*.46)continue;
-    ctx.globalAlpha=Math.min(1,4.8-t,t*3)*p.s;
-    if(p.line){
-     const len=w*.11;
-     const grad=ctx.createLinearGradient(x-len,y+len*.5,x,y);
-     grad.addColorStop(0,'transparent');grad.addColorStop(.9,'#52baff');grad.addColorStop(1,'#e5ffff');
-     ctx.strokeStyle=grad;ctx.beginPath();ctx.moveTo(x-len,y+len*.5);ctx.lineTo(x,y);ctx.stroke();
-    }else{ctx.fillStyle='#8cdcff';ctx.fillRect(x,y,2,2)}
-   }
-   requestAnimationFrame(paint);
-  }
-  requestAnimationFrame(paint);
- }
+ if(!off&&(!intro||!skip?.hidden))enter('.hero small,.headline,.hero p,.hero .actions,.sportbar a',delay);
  const reveal=new IntersectionObserver(items=>{
   for(const item of items)if(item.isIntersecting){
    reveal.unobserve(item.target);if(off)continue;

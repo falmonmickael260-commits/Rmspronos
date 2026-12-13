@@ -2,6 +2,7 @@ import os,sqlite3,secrets,time,calendar,re,getpass,sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from flask import *
+from editorial import feature_stories, get_stories
 from werkzeug.security import generate_password_hash,check_password_hash
 app=Flask(__name__)
 os.umask(0o077)
@@ -130,7 +131,12 @@ def home():
   counts[0][idx]+=group[2]
   counts[group[0]+1][idx]+=group[2]
  finished=q('select title,sport,cat,kick,result from posts where '+settled+' and kick>=? order by kick desc,id desc',cutoff,now.date().isoformat()+'T00:00').fetchall()
- return page('Accueil',counts=counts,finished=finished,day=now.strftime('%d/%m/%Y'),free=free,public_ids={p['id'] for p in free},pick=pick,kick=int(kick*1000),now=int(now.timestamp()*1000))
+ return page('Accueil',counts=counts,finished=finished,day=now.strftime('%d/%m/%Y'),free=free,editorial=feature_stories(now.date()),public_ids={p['id'] for p in free},pick=pick,kick=int(kick*1000),now=int(now.timestamp()*1000))
+@app.get('/actualites')
+def news():
+ sport=request.args.get('sport')
+ if sport and sport not in sports:abort(404)
+ return page('Actualités',news_sport=sport,editorial=get_stories(datetime.now(zone).date(),sport))
 @app.get('/rubriques')
 def rub():return page('Rubriques')
 @app.route('/abonnements',methods=['GET','POST'])

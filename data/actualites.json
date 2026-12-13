@@ -1,0 +1,50 @@
+[
+  {
+    "sport": "Foot",
+    "date": "2026-12-12",
+    "title": "Lyon – Marseille : le choc avant la trêve",
+    "summary": "L’OL reçoit l’OM dimanche à 20 h 45 pour la 14e journée. Un point sépare les deux clubs avant ce dernier week-end de Ligue 1 de l’année.",
+    "source": "Ligue 1",
+    "url": "https://ligue1.com/fr/articles/l1_article_5732-mpp-les-infos-de-la-journee-l1"
+  },
+  {
+    "sport": "Hockey",
+    "date": "2026-12-12",
+    "title": "Les Bleus enchaînent face à la Pologne",
+    "summary": "À Miskolc, la France s’impose 2–0 dans son deuxième match de Coupe des Nations. Mathis Despatie marque les deux buts et Martin Neckar garde sa cage inviolée.",
+    "source": "Fédération française de hockey sur glace",
+    "url": "https://www.hockeyfrance.com/actu/actualites-des-equipes-de-france/2026/12/edf-les-bleus-confirment-face-a-la-pologne/"
+  },
+  {
+    "sport": "Basket",
+    "date": "2026-12-12",
+    "title": "Cholet fait plier Bourg à la Meilleraie",
+    "summary": "De retour à domicile après un déplacement européen, Cholet bat la JL Bourg 87–81 en championnat.",
+    "source": "Cholet Basket",
+    "url": "https://www.cholet-basket.com/index.php/news/un-grand-cholet-soffre-la-jeu"
+  },
+  {
+    "sport": "Tennis",
+    "date": "2026-12-05",
+    "title": "Boulogne-Billancourt décroche son premier titre en Pro A dames",
+    "summary": "Le TC Boulogne-Billancourt a battu le TC Paris en finale à Grenoble. Le club inscrit pour la première fois son nom au palmarès de la compétition féminine.",
+    "source": "Fédération française de tennis",
+    "url": "https://www.fft.fr/actualites/boulogne-billancourt-tc-victoire-titre-premiere-proa-interclubs-dames"
+  },
+  {
+    "sport": "Tennis",
+    "date": "2026-12-07",
+    "title": "Clara Burel remporte le WTA 125 d’Angers",
+    "summary": "La Française remporte son quatrième titre de la saison après une demi-finale et une finale de plus de trois heures chacune.",
+    "source": "Fédération française de tennis",
+    "url": "https://www2.fft.fr/actualites/semaine-bleu-faurel-challenger-burel-wta-pro-a-gianotti-beach-efremova-jade"
+  },
+  {
+    "sport": "Foot",
+    "date": "2026-12-07",
+    "title": "Le derby parisien au programme de la 14e journée",
+    "summary": "Le PSG accueille le Paris FC lors du dernier week-end de championnat avant la trêve. La Ligue détaille l’horaire du derby, annoncé le samedi 12 décembre à 17 h 15.",
+    "source": "Ligue 1",
+    "url": "https://ligue1.com/fr/articles/l1_article_6177-ou-et-quand-regarder-psg-paris-fc-j14-l1-2627"
+  }
+]
