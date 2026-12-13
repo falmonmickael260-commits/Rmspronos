@@ -1,0 +1,24 @@
+{% set s=g.stats %}
+<section id=suivi>
+<small>Mes paris suivis · {{s.bets|length}}</small>
+<div class=metrics>
+<div><strong>{{(s.rate|string|replace('.',',') ~ ' %') if s.rate is not none else '—'}}</strong>Réussite</div>
+<div><strong>{{s.wins}} / {{s.losses}}</strong>Gagnés / perdus</div>
+<div><strong>{{s.pending|amount}} €</strong>En attente</div>
+<div><strong>{{'+' if s.profit>0}}{{s.profit|amount}} €</strong>Résultat net</div>
+</div>
+<p>Seuls les paris gagnés et perdus comptent dans le taux de réussite. {{s.refunds}} annulé(s).</p>
+{% if s.bets %}
+<details class=follow><summary>Historique et résultats ({{s.bets|length}})</summary>
+<p>Par défaut, le résultat suit celui de RmsPronos. Tu peux indiquer ton propre résultat si ton pari a été réglé différemment.</p>
+{% for t in s.bets.values() %}
+<article><div class=line><strong>{{t.title}}</strong><span class="tag result{{['En attente','Gagné','Perdu','Annulé'].index(t.status)}}">{{t.status}}</span></div>
+<p>{{t.kick[8:10]}}/{{t.kick[5:7]}}/{{t.kick[:4]}} · {{t.selection or 'Sélection suivie'}}</p>
+<div class=ticket>Mise {{t.stake|amount}} € · Cote {{t.price|amount}}<strong>{{'Réservée' if t.status=='En attente' else ('+' if t.change>0 else '')~(t.change|amount)~' €'}}</strong></div>
+<form action="/suivi/{{t.post}}" method=post>{{csrf()}}
+<select name=status aria-label="Résultat personnel"><option value="">Automatique</option>{% for r in ['Gagné','Perdu','Annulé','En attente'] %}<option {{'selected' if t.personal==r}}>{{r}}</option>{% endfor %}</select>
+<button name=action value=status>Valider</button></form>
+<form action="/suivi/{{t.post}}" method=post data-confirm="Retirer ce pari du suivi et recalculer la bankroll ?">{{csrf()}}<button class=ghost name=action value=remove>Retirer du suivi</button></form></article>
+{% endfor %}</details>
+{% else %}<a href="/pronostics">Mes pronostics {{icon(6)}}</a>{% endif %}
+</section>

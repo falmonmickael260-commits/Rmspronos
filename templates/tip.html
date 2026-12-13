@@ -1,0 +1,26 @@
+<article class="tip c{{p.cat}}" id="{{'public' if title=='Accueil' else 'pari'}}-{{p.id}}">
+<div class="line"><small>{{sports[p.sport]}} · {{cats[p.cat]}}</small><span class="tag result{{['En attente','Gagné','Perdu','Annulé'].index(p.result)}}">{{p.result}}</span></div>
+<h3>{{p.title}}</h3>
+<div class=info>{% if p.league %}{{p.league}} · {% endif %}{{p.kick[8:10]}}/{{p.kick[5:7]}}/{{p.kick[:4]}} · {{p.kick[11:16]}} (Paris)</div>
+{% if p.selection or p.odds %}<div class=ticket><strong>{{p.selection or 'Cote'}}</strong>{% if p.odds %}<span>{{p.odds.replace('.',',')}}</span>{% endif %}</div>{% endif %}
+{% if p.rate is not none and (not g.bank or (g.bank.balance>0 and p.id not in g.stats.bets)) and p.result=='En attente' and g.active %}
+<a class=wallet href="/compte#bankroll">Simulation · {{p.rate|percent}} %<strong>{% if g.bank %}{{((g.bank.balance*p.rate)//10000)|amount}} € sur {{g.bank.balance|amount}} €{% else %}Définir ma bankroll{% endif %}</strong>{{icon(6)}}</a>
+<div class=info>Montant indicatif. Toute la mise peut être perdue.</div>
+{% endif %}
+<p class=body>{{p.body}}</p>
+{% if g.admin %}<a href="/admin?edit={{p.id}}">Modifier {{icon(6)}}</a>{% endif %}
+{% if g.active %}
+{% if g.bank and p.id in g.stats.bets %}
+<a class=wallet href="/compte#suivi">✓ Pari suivi · {{g.stats.bets[p.id].stake|amount}} € {{icon(6)}}</a>
+{% elif p.result=='En attente' %}
+{% if g.bank %}
+<details class=follow><summary>J’ai suivi ce pari</summary>
+<form method=post action="/suivi/{{p.id}}">{{csrf()}}
+<p>Enregistre la mise déjà jouée. Aucun pari n’est placé ici.</p>
+<div class=pair><label>Mise réelle (€)<input name=stake inputmode=decimal required pattern="[0-9]{1,7}([.,][0-9]{1,2})?" placeholder="Montant joué"></label>
+<label>Cote réelle<input name=price inputmode=decimal required pattern="[0-9]{1,4}([.,][0-9]{1,2})?" value="{{p.odds.replace('.',',')}}"></label></div>
+<button>Ajouter à mon suivi</button></form></details>
+{% else %}<a class=wallet href="/compte#bankroll">J’ai suivi ce pari · Créer ma bankroll {{icon(6)}}</a>{% endif %}
+{% endif %}
+{% endif %}
+</article>

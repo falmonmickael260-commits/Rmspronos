@@ -1,0 +1,18 @@
+{% if g.bank %}{% include 'history.html' %}{% endif %}
+<div class="plans funds">
+<article><small>{{'Solde disponible' if g.bank else 'Mon budget personnel'}}</small>
+{% if g.bank %}<h2>{{g.bank.balance|amount}} €</h2><p>Montant de départ · {{g.bank.initial|amount}} €</p>
+{% set delta=g.bank.balance-g.bank.initial %}<div class=ticket>Écart depuis le départ <strong>{{'+' if delta>0 else '−' if delta<0}}{{delta|abs|amount}} €</strong></div><br>{% endif %}
+<form method=post action="/bankroll">{{csrf()}}
+<label>{{'Nouveau solde' if g.bank else 'Bankroll de départ'}} (€)
+<input id=balance name=balance required inputmode=decimal maxlength=10 pattern="[0-9]{1,7}([.,][0-9]{1,2})?" placeholder="Ex. 20,00" value="{{g.bank.balance|amount if g.bank else ''}}"></label>
+<button>Enregistrer</button></form>
+<p>Les mises en attente sont déduites. Les résultats actualisent le solde. Une correction manuelle modifie uniquement le disponible. Aucun argent ne transite par le site.</p>
+{% if g.bank %}<form method=post action="/bankroll" data-confirm="Effacer définitivement la bankroll et tout ton historique de paris ?">{{csrf()}}<button class=ghost name=remove value=1>Effacer ma bankroll et mon suivi</button></form>{% endif %}
+</article>
+<article><small>Simulateur</small><p>Teste un pourcentage sur le montant saisi. Le calcul ne modifie pas ton solde.</p>
+<label>Part de la bankroll (%)<input id=portion inputmode=decimal maxlength=6 placeholder="De 0 à 100"></label>
+<div aria-live="polite"><div class=ticket>Montant simulé <strong id=stake>—</strong></div><div class=ticket>Solde en cas de perte <strong id=remaining>—</strong></div></div>
+<p>La totalité de la mise peut être perdue. Un pourcentage est une illustration, pas une garantie de sécurité.</p>
+<a href="/pronostics">Mes pronostics {{icon(6)}}</a></article>
+</div>

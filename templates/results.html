@@ -1,0 +1,31 @@
+<section id="results" aria-label="Résultats de RmsPronos">
+<div class="line"><h2>Résultats du jour</h2><span class=info>{{day}} · Paris</span></div>
+{% if finished %}
+<div class=carousel role=region aria-label="Paris terminés aujourd’hui">
+<div class=slides>
+{% for p in finished %}<div class="slide verdict{{['','Gagné','Perdu','Annulé'].index(p.result)}}">
+<div class="emblem" aria-hidden="true"><svg viewBox="0 0 100 100"><circle class=orbit cx="50" cy="50" r="46"/><circle class=ring cx="50" cy="50" r="36"/><path class=stamp d="{{'M32 50l12 12 25-26' if p.result=='Gagné' else 'M36 36l28 28M36 64l28-28' if p.result=='Perdu' else 'M33 50h34'}}"/></svg></div>
+<div class=matchcopy><div class=meta>{{p.kick[11:16]}} · {{sports[p.sport]}} · {{cats[p.cat]}}</div><h3>{{p.title}}</h3></div>
+<div class=verdict>{{p.result}}</div>
+</div>{% endfor %}
+</div>
+{% if finished|length>1 %}<div class=arrows hidden>
+<button type=button class=ghost aria-label="Résultat précédent">←</button>
+<output aria-live=off>1 / {{finished|length}}</output>
+<button type=button class=ghost aria-label="Résultat suivant">→</button>
+<button type=button class=ghost>Pause</button></div>{% endif %}
+</div>
+{% else %}<div class=empty>Aucun résultat validé aujourd’hui.</div>{% endif %}
+<div class=line><h2>Notre bilan</h2><span class=info>Tout l’historique publié</span></div>
+<div class=scoreboard>
+{% for won,lost,void in counts %}
+{% set total=won+lost %}
+<div class="score c{{loop.index0-1}}">
+<div class=scorelabel>{{icon(4 if loop.first else loop.index0-1)}}{{'Ensemble' if loop.first else cats[loop.index0-1]}}</div>
+<strong>{{(('%0.1f'|format(100*won/total)).replace('.',',')~' %') if total else '—'}}</strong>
+<progress aria-label="Part des pronostics gagnés" value="{{won}}" max="{{total or 1}}"></progress>
+<div class=record>{{won}} gagnés · {{lost}} perdus<br>{{void}} annulés</div>
+</div>{% endfor %}
+</div>
+<p class=info>Réussite = paris gagnés divisés par les paris gagnés et perdus. Les paris en attente et annulés sont exclus du calcul. Les résultats passés ne garantissent pas les résultats futurs.</p>
+</section>
