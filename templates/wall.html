@@ -1,0 +1,45 @@
+{% from 'ticket_tools.html' import image_link with context %}
+<section class="wall" id="mur" aria-labelledby="wall-title">
+  <div class="wrap wall-grid">
+    <div class="wall-copy">
+      <small class="eyebrow">La communauté</small>
+      <h2 id="wall-title" data-title>Le mur des<br><em>gagnants.</em></h2>
+      {% if wall %}
+      <p>Une sélection de tickets partagés. Ces gains ne représentent pas tous les paris joués.</p>
+      {% else %}
+      <p>Les premiers tickets gagnants apparaîtront ici après validation par l’équipe.</p>
+      {% endif %}
+      <a class="btn" href="{{'/compte#tickets' if g.user else '/connexion'}}">{{icon(16)}} Mes tickets</a>
+      <a class="wall-stats" href="#bilan">Bilan complet {{icon(9)}}</a>
+    </div>
+    {% if wall %}
+    <div class="reel" role="region" aria-label="Tickets publiés" aria-roledescription="carrousel">
+      <div class="film">
+      {% for t in wall %}
+        <article class="print">
+          <div class="print-head">{{discipline(t.sport)}} {{sports[t.sport]}} <span>{{'À la une' if t.featured else 'Nº %02d'|format(loop.index)}}</span></div>
+          {{image_link(t)}}
+          <div class="stubline"><strong>{{'Équipe RMS' if t.team else 'Membre'}}</strong><span>Cote {{t.odds|amount}}</span></div>
+        </article>
+      {% endfor %}
+      </div>
+      {% if wall|length>1 %}
+      <div class="reel-controls" hidden>
+        <button type="button" class="plain" aria-label="Ticket précédent">{{icon(10)}}</button>
+        <output aria-live="off">1 / {{wall|length}}</output>
+        <button type="button" class="plain" aria-label="Ticket suivant">{{icon(6)}}</button>
+        <button type="button" class="plain" data-play>Pause</button>
+      </div>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="wall-art" aria-hidden="true">
+      <div class="souvenir">
+        <div class="souvenir-top">{{brand()}}<span>{{icon(4)}}</span></div>
+        {{signature()}}
+        <div class="stubline">{% for s in sports %}{{discipline(loop.index0)}}{% endfor %}<i></i></div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>

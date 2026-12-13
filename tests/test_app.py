@@ -53,6 +53,98 @@ class ApplicationTests(unittest.TestCase):
         with self.site.app.app_context(), self.site.db():
             return self.site.q(sql, *args).fetchall()
 
+    def photo(self, client=None, **extra):
+        from io import BytesIO
+        from PIL import Image
+        data = BytesIO()
+        Image.new("RGB",(300,450),"white").save(data,"JPEG",comment=b"SECRET")
+        data.seek(0)
+        form = dict(photo=(data,"test.jpg"), sport="Tennis", result="Gagné", odds="1,57")
+        form.update(extra)
+        return self.post(client or self.member, "/tickets", **form)
+
+    def test_ticket_private_and_delete(self):
+        from io import BytesIO
+        from PIL import Image
+        self.assertEqual(self.photo(masks="[[0,0,0.5,0.5]]").status_code,302)
+        key = self.query("SELECT id FROM tickets")[0][0]
+        path = "/tickets/"+key
+        self.assertNotIn(key,self.guest.get("/").text)
+        self.assertNotIn(key,self.admin.get("/admin?view=tickets").text)
+        for size in ("/photo","/thumb"):
+            for outsider in (self.guest,self.admin,self.client(3)):
+                self.assertEqual(outsider.get(path+size).status_code,404)
+            photo = self.member.get(path+size)
+            self.assertEqual(photo.mimetype,"image/webp")
+            self.assertIn("no-store",photo.headers["Cache-Control"])
+            self.assertNotIn(b"SECRET",photo.data)
+            self.assertLess(max(Image.open(BytesIO(photo.data)).getpixel((20,20))),30)
+        self.assertEqual(self.post(self.client(3),path,action="delete",version="0").status_code,404)
+        self.query("UPDATE users SET end=0 WHERE id=2")
+        self.assertEqual(self.photo().status_code,403)
+        self.post(self.member,path,version=0,action="delete")
+        self.assertEqual(self.member.get(path+"/photo").status_code,404)
+
+    def test_ticket_consent_moderation_and_retraction(self):
+        self.post(self.admin,"/admin",**self.form)
+        self.photo(share="yes",checked="on",post="1")
+        key = self.query("SELECT id FROM tickets")[0][0]
+        path = "/tickets/"+key
+        self.assertEqual(self.guest.get(path+"/photo").status_code,404)
+        self.assertEqual(self.admin.get(path+"/photo").status_code,200)
+        self.assertEqual(self.post(self.member,path,action="approve",version=0,checked=1).status_code,403)
+        self.assertEqual(self.admin.post(path,data=dict(action="approve")).status_code,403)
+        self.assertEqual(self.post(self.admin,path,action="approve",version=0).status_code,400)
+        self.post(self.admin,path,action="approve",version=0,checked=1,featured=1,masks="[[0,0,0.4,0.4]]")
+        home = self.guest.get("/").text
+        self.assertIn(key,home)
+        self.assertNotIn(self.form["title"],home)
+        self.assertNotIn("actif@example.test",home)
+        self.assertEqual(self.guest.get(path+"/thumb").status_code,200)
+        self.assertEqual(self.query("SELECT featured FROM tickets")[0][0],1)
+        self.post(self.admin,path,action="feature",version=1)
+        self.post(self.member,path,action="withdraw",version=0)  # profil ouvert avant la validation
+        self.post(self.admin,path,action="approve",version=0,checked=1)
+        self.assertEqual(self.guest.get(path+"/photo").status_code,404)
+        self.assertEqual(self.admin.get(path+"/thumb").status_code,404)
+        self.post(self.member,path,action="share",version=3,checked=1)
+        self.post(self.admin,path,action="reject",version=4)
+        self.assertEqual(self.query("SELECT state FROM tickets")[0][0],"rejected")
+        self.assertEqual(self.guest.get(path+"/photo").status_code,404)
+        self.assertEqual(self.member.get(path+"/photo").status_code,200)
+
+    def test_ticket_upload_limits(self):
+        from io import BytesIO
+        self.assertEqual(self.photo(self.guest).status_code,403)
+        self.assertEqual(self.photo(share="yes").status_code,400)
+        self.assertEqual(self.photo(share="yes",checked=1,result="Perdu").status_code,400)
+        self.assertEqual(self.photo(masks="[[0,0,3,1]]").status_code,400)
+        oversize = self.photo(photo=(BytesIO(b"X"*8500000),"photo.jpg"))
+        self.assertEqual(oversize.status_code,413)
+        oversize.request.environ["wsgi.input"].close()
+        self.photo(photo=(BytesIO(b"<svg></svg>"),"photo.jpg"))
+        self.photo(post="29")
+        self.assertFalse(self.query("SELECT id FROM tickets"))
+        self.photo(self.admin,share="yes",checked=1)
+        key=self.query("SELECT id FROM tickets")[0][0]
+        self.assertEqual(self.guest.get("/tickets/"+key+"/thumb").status_code,200)
+
+    def test_snapshot_existing_site(self):
+        import sqlite3
+        from contextlib import closing
+        path = Path(os.environ["DATABASE"]).with_name("v5.db")
+        with closing(sqlite3.connect(path)) as old, old:
+            old.execute("CREATE TABLE users(id INTEGER PRIMARY KEY,email TEXT,admin INTEGER,end INTEGER,plan INTEGER)")
+            old.execute("INSERT INTO users VALUES (7,'test@example.test',0,0,0)")
+        with patch.dict(os.environ, RAILWAY_PROJECT_ID="test"), patch.dict(self.site.app.config,DATABASE=str(path)):
+            with self.site.app.app_context():
+                self.site.init_db()
+                self.site.init_db()
+                self.assertEqual(self.site.q("SELECT id FROM users").fetchone()[0],7)
+        with closing(sqlite3.connect(path.with_suffix(".db.before-tickets"))) as copy:
+            self.assertEqual(copy.execute("SELECT id FROM users").fetchone()[0],7)
+            self.assertIsNone(copy.execute("SELECT name FROM sqlite_master WHERE name='tickets'").fetchone())
+
     def test_migration(self):
         self.site.app.config["DATABASE"] = str(Path(os.environ["DATABASE"]).with_name("ancien.db"))
         with self.site.app.app_context(), self.site.db():

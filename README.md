@@ -71,3 +71,12 @@ python tests/smoke_browser.py --motion
 ```
 
 Le contrôle couvre la veille simulée, la modération, les droits d’accès, les publications, les résultats et le budget. Les mesures de terrain des Core Web Vitals et les essais sur appareils physiques restent à faire sur le domaine final.
+
+## Mur des gagnants
+
+- Dans **Mon compte → Mes tickets**, ajouter une photo fixe JPEG, WebP ou PNG de 8 Mo et 18 Mpx maximum. Renseigner la cote et le résultat. Le pronostic associé est facultatif. Le lien avec le pronostic n’est jamais exposé sur le mur et n’affecte pas la bankroll.
+- Masquer manuellement les données personnelles et codes en dessinant des rectangles sur la photo. Vérifier le tracé avant envoi. Le serveur retire les métadonnées et applique les masques de façon irréversible. L’image originale n’est pas archivée. Vérifier les informations sensibles aussi sur les photos privées.
+- L’ajout et le partage sont réservés aux abonnés actifs et à l’équipe. Le propriétaire garde la possibilité de retirer ou supprimer ses photos après expiration. Une photo publiée peut avoir été copiée par un visiteur avant son retrait.
+- Seuls les gagnants proposés volontairement sont éligibles. Dans **Administration → Tickets**, ouvrir chaque proposition pour en vérifier le contenu, compléter le masquage, confirmer et publier ou refuser. Les membres de l’équipe peuvent publier directement leurs propres tickets depuis leur profil.
+- La sélection publique affiche jusqu’à 24 photos. Les photos mises à la une sont prioritaires. Le défilement commence à deux photos, avec pause, navigation tactile et agrandissement. La préférence de réduction des animations est respectée.
+- Les images réencodées et leurs miniatures sont stockées dans la base principale. Pour préserver le volume de 500 Mo, la galerie est limitée à 160 Mio de photos au total, 12 photos par membre et 60 par administrateur. Surveiller la capacité et adapter ces limites avant de changer de volume.

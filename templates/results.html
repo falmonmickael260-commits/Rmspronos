@@ -16,7 +16,8 @@
 <button type=button class=ghost>Pause</button></div>{% endif %}
 </div>
 {% else %}<div class=empty>Aucun résultat validé aujourd’hui.</div>{% endif %}
-<div class=line><h2 data-title>Notre bilan<em>.</em></h2><span class=info>Tout l’historique publié</span></div>
+{% include 'wall.html' %}
+<div class=line id="bilan"><h2 data-title>Notre bilan<em>.</em></h2><span class=info>Tout l’historique publié</span></div>
 <div class=scoreboard>
 {% for won,lost,void in counts %}
 {% set total=won+lost %}

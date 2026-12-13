@@ -9,6 +9,19 @@
     </div>
     <form method="post" action="/compte" class="actions">{{csrf()}}<a class="btn" href="{{'/admin' if g.admin else '/abonnements'}}">{{'Administration' if g.admin else 'Voir les offres'}} {{icon(8)}}</a><button class="ghost">Déconnexion</button></form>
   </article>
+  {% from 'ticket_tools.html' import upload,library with context %}
+  <nav class="tabs profile-nav" aria-label="Dans mon profil">
+    {% if g.active %}<a href="#bankroll">Ma bankroll {{icon(9)}}</a>{% endif %}
+    <a href="#tickets">Mes tickets ({{photos|length}}) {{icon(9)}}</a>
+    <a href="/#mur">Voir le mur {{icon(8)}}</a>
+  </nav>
   {% if g.active %}<section id="bankroll"><h2>Ma bankroll<em>.</em></h2>{% include 'bankroll.html' %}</section>
   {% else %}<div class="notice"><div>{{icon(7)}}<h3>Suivi personnel</h3></div><p>Un abonnement actif permet de consulter les analyses, de définir ta bankroll et de suivre tes résultats.</p><a href="/#public">Voir le prono gratuit {{icon(8)}}</a></div>{% endif %}
+  <section id="tickets">
+    <small class="eyebrow">Galerie personnelle</small>
+    <h2>Mes tickets<em>.</em></h2>
+    {% for m in get_flashed_messages(category_filter=["ticket"]) %}<p role="alert">{{m}}</p>{% endfor %}
+    {% if g.active %}{{upload()}}{% else %}<p>Un abonnement actif est nécessaire pour ajouter ou proposer des photos. Tu peux toujours retirer les tiennes.</p>{% endif %}
+    {{library(photos)}}
+  </section>
 </div>

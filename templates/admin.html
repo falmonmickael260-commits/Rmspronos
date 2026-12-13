@@ -1,7 +1,7 @@
 <div class="studio">
-<div class="desk"><div><small>RmsPronos · Administration</small><h1>{{'Modifier le prono' if edit else {'dashboard':'Tableau de bord','members':'Abonnés','news':'Veille sportive','posts':'Publications','write':'Nouveau pronostic'}.get(view,'Tableau de bord')}}<em>.</em></h1></div>
+<div class="desk"><div><small>RmsPronos · Administration</small><h1>{{'Modifier le prono' if edit else {'dashboard':'Tableau de bord','members':'Abonnés','tickets':'Mur des gagnants','news':'Veille sportive','posts':'Publications','write':'Nouveau pronostic'}.get(view,'Tableau de bord')}}<em>.</em></h1></div>
 {% if view!='write' %}<a class=btn href="/admin?view=write">{{icon(16)}} Nouveau prono</a>{% endif %}</div>
-<div class=tabs>{% for key,name in [('dashboard','Vue d’ensemble'),('posts','Publications'),('members','Abonnés'),('news','Actualités')] %}<a href="/admin?view={{key}}" class="{{'selected' if view==key}}">{{name}}{% if key=='members' and pending %} ({{pending}}){% endif %}</a>{% endfor %}</div>
+<div class=tabs>{% for key,name in [('dashboard','Vue d’ensemble'),('posts','Publications'),('members','Abonnés'),('news','Actualités'),('tickets','Tickets')] %}<a href="/admin?view={{key}}" class="{{'selected' if view==key}}">{{name}}{% if key=='tickets' and to_review %} ({{to_review}}){% elif key=='members' and pending %} ({{pending}}){% endif %}</a>{% endfor %}</div>
 {% if view=='write' %}
 <form method=post action="/admin" id=compose>{{csrf()}}
 <input type=hidden name=edit value="{{edit.id}}"><input type=hidden name=version value="{{edit.version}}">
@@ -34,6 +34,11 @@
 <button class=ghost name=action value=draft formnovalidate>{{'Dépublier et garder en brouillon' if edit and not edit.draft else 'Enregistrer le brouillon'}}</button>
 </article></aside>
 </div></form>
+{% elif view=='tickets' %}
+{% from 'ticket_tools.html' import library with context %}
+<div class="line"><a class="btn" href="/compte#tickets">{{icon(16)}} Ajouter mon ticket</a><a href="/#mur" class="textlink">Voir le mur {{icon(8)}}</a></div>
+<p class="ticket-intro">Vérifie les tickets des membres avant publication. Les photos mises à la une passent en premier parmi les 24 tickets affichés.</p>
+{{library(photos,true)}}
 {% elif view=='news' %}
 <p>Veille via <a href="https://www.gdeltproject.org/" rel="noopener">The GDELT Project</a>. Avant publication, vérifie le sport, les faits et la date sur le site d’origine. Rédige un titre et un résumé en français avec tes propres mots.</p>
 {% for item in news_drafts %}

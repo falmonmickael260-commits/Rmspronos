@@ -45,6 +45,11 @@
   {% if is_admin %}<link rel="stylesheet" href="{{asset('studio.css')}}">{% endif %}
   <script defer src="{{asset('vendor/gsap.min.js')}}"></script>
   {% if home or is_news or title=='Rubriques' %}<script defer src="{{asset('vendor/ScrollTrigger.min.js')}}"></script>{% endif %}
+  {% set has_tickets = home or title=='Mon compte' or (is_admin and view=='tickets') %}
+  {% if has_tickets %}
+  <link rel="stylesheet" href="{{asset('tickets.css')}}">
+  <script defer src="{{asset('tickets.js')}}"></script>
+  {% endif %}
   <script defer src="{{asset('main.js')}}"></script>
   <script defer src="{{asset('motion.js')}}"></script>
   {% if home %}<script defer src="{{asset('intro.js')}}"></script>{% endif %}
@@ -81,7 +86,9 @@
   </div>
 </dialog>
 <main id="main">
-{% for m in get_flashed_messages() %}<div class="wrap"><p role="alert">{{m}}</p></div>{% endfor %}
+{% for category,m in get_flashed_messages(with_categories=true) %}
+  {% if title!='Mon compte' or category!='ticket' %}<div class="wrap"><p role="alert">{{m}}</p></div>{% endif %}
+{% endfor %}
 {% if home %}{% include 'home.html' %}
 {% elif is_news %}{% include 'journal.html' %}
 {% elif title=='Rubriques' %}{% include 'rubriques.html' %}
@@ -94,6 +101,12 @@
 {% elif rows is defined %}{% include 'pronos.html' %}
 {% endif %}
 </main>
+{% if has_tickets %}
+<dialog class="ticket-zoom" aria-label="Ticket agrandi">
+  <div class="line"><strong></strong><button class="plain" type="button" aria-label="Fermer la photo">{{icon(13)}}</button></div>
+  <img alt="Ticket agrandi">
+</dialog>
+{% endif %}
 <footer>
   <div class="wrap">
     <div class="footline"><a href="/" aria-label="RmsPronos, accueil">{{brand()}}</a>

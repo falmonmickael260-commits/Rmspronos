@@ -1,0 +1,95 @@
+{% macro image_link(t) %}
+<button type="button" class="photo-link" data-enlarge="/tickets/{{t.id}}/photo" aria-label="Agrandir le ticket de {{sports[t.sport]}} à {{t.odds|amount}}">
+  <img loading="lazy" src="/tickets/{{t.id}}/thumb" alt="Ticket de {{sports[t.sport]}} · {{t.result}} · cote {{t.odds|amount}}">
+  {{icon(8)}}
+</button>
+{% endmacro %}
+
+{% macro editor(t=none) %}
+<div class="mask-editor">
+  <input type="hidden" name="masks" value="[]">
+  {% if not t %}
+  <label class="choose-photo">Photo du ticket<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></label>
+  <div class="info">JPEG, PNG ou WebP · 8 Mo maximum · 18 Mpx maximum</div>
+  {% endif %}
+  <div class="mask-work" {{'hidden' if not t}}>
+    <p>Trace des rectangles sur les noms, adresses, codes et références. Les zones noires seront effacées définitivement.</p>
+    <div class="mask-pad">
+      <img alt="Photo à vérifier" {% if t %}data-original="/tickets/{{t.id}}/photo"{% endif %}>
+      <canvas tabindex="0" aria-label="Masquage. Flèches pour déplacer le curseur. Entrée pour commencer et terminer le rectangle."></canvas>
+    </div>
+    <div class="line"><span role="status">Aucune zone masquée</span><button type="button" class="ghost undo-mask" disabled>Annuler le tracé</button></div>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro upload() %}
+<details class="upload-ticket">
+  <summary>{{icon(16)}} Ajouter un ticket</summary>
+  <form method="post" action="/tickets" enctype="multipart/form-data" class="send-ticket">
+    {{csrf()}}
+    {{editor()}}
+    <div class="ticket-data">
+      <div class="pair">
+        <label>Sport<select name="sport">{% for sport in sports %}<option>{{sport}}</option>{% endfor %}</select></label>
+        <label>Cote<input inputmode="decimal" name="odds" placeholder="Ex. 1,85" maxlength="7" required pattern="[0-9]{1,4}([.,][0-9]{1,2})?"></label>
+      </div>
+      <label>Résultat<select name="result">{% for state in ['Gagné','Perdu','Annulé'] %}<option>{{state}}</option>{% endfor %}</select></label>
+      <label>Pronostic associé · facultatif
+        <select name="post"><option value="">Aucun</option>
+          {% for post in choices %}<option value="{{post.id}}" data-sport="{{sports[post.sport]}}">{{post.kick[8:10]}}/{{post.kick[5:7]}} · {{post.title}}</option>{% endfor %}
+        </select>
+      </label>
+      <p class="info">Ce lien reste visible dans ton profil et pour la modération. Ta bankroll ne change pas.</p>
+      <label class="switch offer"><input type="checkbox" name="share" value="yes">{{'Publier sur le mur' if g.admin else 'Proposer au mur des gagnants'}}</label>
+      <label class="switch consent" hidden><input type="checkbox" name="checked" disabled>J’ai masqué les données sensibles et j’autorise la publication sur l’accueil.</label>
+      <p class="privacy-note">Photo privée par défaut. Seuls les tickets gagnants peuvent être partagés.</p>
+      <button type="submit">Enregistrer en privé {{icon(6)}}</button>
+    </div>
+  </form>
+</details>
+{% endmacro %}
+
+{% macro library(photos, admin=false) %}
+<div class="ticket-library">
+  {% for t in photos %}
+  <article class="ticket-row">
+    {{image_link(t)}}
+    <div>
+      <small>{{'Équipe RMS' if t.team else 'Membre'}} · {{fmt(t.created)}}</small>
+      <h3>{{sports[t.sport]}} · {{t.result}} · {{t.odds|amount}}</h3>
+      {% if t.match_name %}<p>{{t.match_name}}</p>{% endif %}
+      <span class="tag">{{{'private':'Privé','pending':'À valider' if admin else 'En modération','public':'Publié','rejected':'Refusé · privé'}[t.state]}}{{' · À la une' if t.featured}}</span>
+      {% if not admin and t.state=='rejected' %}<p class="info">Vérifie les informations visibles avant de proposer une nouvelle photo.</p>{% endif %}
+      <form method="post" action="/tickets/{{t.id}}" class="photo-actions">
+        {{csrf()}}<input type="hidden" name="version" value="{{t.version}}">
+        {% if admin %}
+          {% if t.state=='pending' %}
+          <details class="moderate-ticket">
+            <summary>Vérifier et masquer</summary>
+            {{editor(t)}}
+            <label class="switch"><input type="checkbox" name="featured">Mettre à la une</label>
+            <label class="switch"><input type="checkbox" name="checked" required>J’ai vérifié le gain, la cote et l’absence de données sensibles.</label>
+            <button name="action" value="approve">Publier sur le mur {{icon(6)}}</button>
+          </details>
+          {% else %}
+          <button name="action" value="feature">{{'Retirer de la une' if t.featured else 'Mettre à la une'}}</button>
+          {% endif %}
+          <button class="ghost" name="action" value="reject" formnovalidate>{{'Refuser' if t.state=='pending' else 'Retirer du mur'}}</button>
+        {% else %}
+          {% if t.state in ['pending','public'] %}
+          <button name="action" value="withdraw">{{'Annuler la demande' if t.state=='pending' else 'Rendre privé'}}</button>
+          {% elif t.state=='private' and t.result=='Gagné' and g.active %}
+          <details><summary>Partager sur le mur</summary>
+            <label class="switch"><input type="checkbox" name="checked" required>J’ai vérifié la photo et j’autorise sa publication sur l’accueil.</label>
+            <button name="action" value="share">{{'Publier' if g.admin else 'Envoyer à la modération'}}</button>
+          </details>
+          {% endif %}
+          <button class="ghost" name="action" value="delete" formnovalidate>Supprimer</button>
+        {% endif %}
+      </form>
+    </div>
+  </article>
+  {% else %}<p class="empty">{{'Aucun ticket proposé ou publié.' if admin else 'Aucune photo enregistrée.'}}</p>{% endfor %}
+</div>
+{% endmacro %}

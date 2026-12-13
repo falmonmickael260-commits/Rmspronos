@@ -40,6 +40,7 @@ Exemple de bloc Nginx pour le serveur HTTPS du domaine choisi, après configurat
 
 ```nginx
 location / {
+    client_max_body_size 9m;
     proxy_pass http://127.0.0.1:3000;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $remote_addr;
@@ -54,3 +55,7 @@ Ajouter une limitation des requêtes en amont et rejeter tout autre nom d’hôt
 - La veille récupère des sujets. La rédaction valide le titre, la date et le résumé avant publication dans **Administration → Actualités**. Une indisponibilité du flux ne doit pas conduire à supprimer `news.db`. Le lot livré dans `news_seed.json` sert également de repli.
 - Conserver les sauvegardes chiffrées, les clés, les bases et les fichiers de configuration hors du dépôt. Surveiller les erreurs applicatives, le stockage et les mises à jour des dépendances.
 - Avant ouverture commerciale, compléter les mentions légales, la politique de confidentialité et les conditions de vente. Évaluer les obligations liées aux jeux d’argent dans les pays visés. L’âge reste déclaré par l’utilisateur. Le site ne prélève aucun paiement et ne place aucun pari. La validation des adresses, la récupération par e-mail et l’authentification multifacteur restent à intégrer ou à assurer par un service adapté.
+
+## Migration de la galerie
+
+Lors de la première mise à jour d’une base V5 sur Railway avec chemin absolu, l’application crée et vérifie une copie SQLite locale avant l’ajout de la table des tickets. Pour le chemin de production actuel, il s’agit de `/data/rms.db.before-tickets`. Cette copie contient les données personnelles présentes lors de la migration. Protéger le volume, appliquer la politique de conservation et prévoir une sauvegarde indépendante du volume. La copie locale ne permet pas de récupérer un volume perdu. Pour revenir au code V5, la table supplémentaire est ignorée. Une restauration de la copie ferait perdre les changements ultérieurs.

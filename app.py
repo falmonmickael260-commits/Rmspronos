@@ -25,6 +25,7 @@ from werkzeug.exceptions import HTTPException, ServiceUnavailable, TooManyReques
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import news
+import tickets
 
 
 os.umask(0o077)
@@ -103,8 +104,32 @@ def q(sql, *args):
     return db().execute(sql, args)
 
 
+def snapshot_before_tickets():
+    """Copie locale unique de la base V5, avant création de la galerie sur Railway."""
+    path = Path(app.config["DATABASE"])
+    if not os.getenv("RAILWAY_PROJECT_ID") or not path.is_absolute():
+        return
+    tables = {r[0] for r in q("SELECT name FROM sqlite_master WHERE type='table'")}
+    if "users" not in tables or "tickets" in tables:
+        return
+    snapshot = path.with_suffix(".db.before-tickets")
+    if snapshot.exists():
+        return
+    temp = snapshot.with_name(snapshot.name + "." + secrets.token_hex(6))
+    copy = sqlite3.connect(temp)
+    try:
+        db().backup(copy)
+        if copy.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+            raise RuntimeError("Copie SQLite invalide")
+    finally:
+        copy.close()
+    temp.replace(snapshot)
+    app.logger.warning("Copie SQLite avant galerie vérifiée.")
+
+
 def init_db():
     """Migrations additives compatibles avec les bases RmsPronos précédentes."""
+    snapshot_before_tickets()
     with db() as connection:
         connection.executescript("""
             BEGIN IMMEDIATE;
@@ -125,6 +150,7 @@ def init_db():
                 id INTEGER PRIMARY KEY, sport INTEGER, cat INTEGER, title TEXT,
                 kick TEXT, body TEXT, author INTEGER, result TEXT DEFAULT 'En attente'
             );
+            """ + tickets.SCHEMA + """
             CREATE TABLE IF NOT EXISTS attempts (ip TEXT, t INTEGER);
             CREATE TABLE IF NOT EXISTS revoked_sessions (
                 token_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL
@@ -214,6 +240,10 @@ def before():
         """, session["uid"], session_digest()).fetchone()
         if not g.user:
             session.clear()
+    if request.endpoint == "ticket_upload":
+        if not g.user or not (g.user["admin"] or g.user["end"] > time.time()):
+            abort(403)
+        request.max_content_length = tickets.MAX_BODY
     if request.method == "POST":
         token = session.get("token")
         if not token or not secrets.compare_digest(
@@ -239,7 +269,7 @@ def headers(response):
     h = response.headers
     h.update({
         "Content-Security-Policy": (
-            "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; "
+            "default-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'; "
             "frame-src 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
         ),
         "X-Content-Type-Options": "nosniff",
@@ -296,6 +326,8 @@ def http_error(error):
     # Conserve notamment Allow (405), Content-Range (416) et Retry-After (429).
     response = error.get_response()
     heading, message = ERRORS.get(error.code, ("Erreur", "La demande n’a pas pu aboutir."))
+    if error.code == 413 and request.endpoint == "ticket_upload":
+        heading, message = "Photo trop lourde", "Choisis une photo de 8 Mo maximum."
     response.set_data(page("Erreur", error_code=error.code, error_title=heading, error_message=message))
     return response
 
@@ -310,7 +342,7 @@ def database_error(error):
 def robots():
     lines = ["User-agent: *", "Allow: /"]
     lines.extend(f"Disallow: /{path}" for path in (
-        "admin", "compte", "pronostics", "bankroll", "suivi", "connexion", "inscription"
+        "admin", "compte", "pronostics", "bankroll", "suivi", "connexion", "inscription", "tickets"
     ))
     base = site_url()
     if base:
@@ -364,7 +396,7 @@ def home():
     return page(
         "Accueil", counts=counts, finished=finished, day=now.strftime("%d/%m/%Y"),
         free=free, public_ids={p["id"] for p in free}, pick=pick,
-        kick=int(kick * 1000), now=int(now.timestamp() * 1000), articles=news.get_news(),
+        kick=int(kick * 1000), now=int(now.timestamp() * 1000), articles=news.get_news(), wall=tickets.gallery(q),
     )
 
 
@@ -467,7 +499,8 @@ def account():
         return redirect("/")
     if not g.user:
         return redirect("/connexion")
-    return page("Mon compte")
+    choices = q("SELECT id,title,sport,kick FROM posts WHERE draft=0 ORDER BY kick DESC,id DESC").fetchall() if g.active else []
+    return page("Mon compte", photos=tickets.collection(q), choices=choices)
 
 
 @app.get("/pronostics")
@@ -494,7 +527,7 @@ def posts(slug=None):
 
 
 def admin_page(view, edit=None, news_error_id=None):
-    if view not in ("dashboard", "members", "posts", "write", "news"):
+    if view not in ("dashboard", "members", "posts", "write", "news", "tickets"):
         view = "dashboard"
     cat = request.args.get("cat", 0, type=int)
     now = time.time()
@@ -533,6 +566,8 @@ def admin_page(view, edit=None, news_error_id=None):
         rows=rows, edit=edit, view=view, cat=cat if cat in range(len(cats)) else 0,
         clock=now, pending=pending, drafts=drafts, published=published,
         active_members=active_members, news_error_id=news_error_id,
+        photos=tickets.collection(q, True) if view == "tickets" else [],
+        to_review=q("SELECT count(*) FROM tickets WHERE state='pending'").fetchone()[0],
         news_drafts=news.get_drafts() if view == "news" else [],
     )
 
@@ -833,6 +868,9 @@ def create_admin():
     print("Compte administrateur créé.")
 
 
+tickets.register(app, db, q, sports, units)
+
+
 def run():
     from waitress import serve
 
@@ -848,7 +886,7 @@ def run():
     serve(
         app, host=os.getenv("BIND_HOST", "0.0.0.0"), port=int(os.getenv("PORT", "3000")),
         url_scheme="https" if app.config["SESSION_COOKIE_SECURE"] else "http",
-        max_request_body_size=65536, **options,
+        max_request_body_size=tickets.MAX_BODY, **options,
     )
 
 

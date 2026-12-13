@@ -39,7 +39,7 @@ PARIS = ZoneInfo("Europe/Paris")
 def temporary_site():
     with tempfile.TemporaryDirectory() as folder, chdir(folder):
         target = Path(folder).resolve()
-        for name in ("app.py", "news.py"):
+        for name in ("app.py", "news.py", "tickets.py"):
             shutil.copyfile(ROOT / name, target / name)
         # Réserver deux vraies brèves à la simulation locale du flux RSS.
         articles = json.loads((ROOT / "news_seed.json").read_text(encoding="utf-8"))
