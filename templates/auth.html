@@ -5,18 +5,20 @@
     {{signature()}}
   </div>
   <div class="auth-form">
-    <small class="eyebrow">Espace membre</small>
+    <small class="eyebrow">{{'Profil gratuit' if join else 'Espace membre'}}</small>
     <h1>{{title}}<em>.</em></h1>
+    {% if join %}<p class="free-signup">Crée ton profil dès maintenant, sans abonnement ni carte bancaire.</p>{% endif %}
     <form method="post">{{csrf()}}
-      <label>Adresse e-mail<input type="email" name="email" placeholder="nom@exemple.fr" required maxlength="254" autocomplete="username"></label>
+      {% if join %}<label>Pseudo <span class="optional">· facultatif</span><input name="nickname" autocomplete="nickname" maxlength="24" placeholder="Ton pseudo" value="{{request.form.get('nickname','')[:24]}}"></label>{% endif %}
+      <label>Adresse e-mail<input type="email" name="email" placeholder="nom@exemple.fr" required maxlength="254" autocomplete="username" value="{{request.form.get('email','')[:254]}}"></label>
       <label for="password">Mot de passe</label>
       <div class="password">
         <input id="password" name="pw" type="password" required minlength="12" maxlength="256" placeholder="12 caractères minimum" autocomplete="{{'new-password' if join else 'current-password'}}">
         <button type="button" class="plain" aria-label="Afficher le mot de passe" aria-pressed="false">{{icon(18)}}</button>
       </div>
       {% if join %}<label class="switch"><input type="checkbox" name="adult" required> Je certifie avoir au moins 18 ans.</label>{% endif %}
-      <button>{{'Créer mon compte' if join else 'Se connecter'}} {{icon(6)}}</button>
+      <button>{{'Créer mon profil gratuit' if join else 'Se connecter'}} {{icon(6)}}</button>
     </form>
-    <p>{{'Déjà inscrit ?' if join else 'Pas encore de compte ?'}} <a href="{{'/connexion' if join else '/inscription'}}">{{'Se connecter' if join else 'Créer un compte'}} {{icon(8)}}</a></p>
+    <p>{{'Déjà inscrit ?' if join else 'Pas encore de compte ?'}} <a href="{{'/connexion' if join else '/inscription'}}">{{'Se connecter' if join else 'Créer mon profil gratuit'}} {{icon(8)}}</a></p>
   </div>
 </section>

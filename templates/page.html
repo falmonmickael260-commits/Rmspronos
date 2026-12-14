@@ -12,8 +12,8 @@
 }.get(title,'Votre espace RmsPronos. Analyses, pronostics, suivi des résultats et gestion de votre budget sportif.') %}
 {% set primary = [('/','Accueil'),('/pronostics','Pronostics'),('/actualites','Actualités'),('/rubriques','Rubriques'),('/abonnements','Abonnements')] %}
 {% set account = '/compte' if g.user else '/connexion' %}
-{% set cta = '/admin' if g.admin else '/pronostics' if g.active else '/abonnements' %}
-{% set cta_label = 'Admin' if g.admin else 'Mes pronos' if g.active else 'S’abonner' %}
+{% set cta = '/admin' if g.admin else '/pronostics' if g.active else '/abonnements' if g.user else '/inscription' %}
+{% set cta_label = 'Admin' if g.admin else 'Mes pronos' if g.active else 'S’abonner' if g.user else 'Créer mon profil' %}
 {% macro menu() %}{% for path,name in primary %}
 <a href="{{path}}" {% if request.path==path or (path=='/pronostics' and request.path.startswith('/pronostics/')) %}aria-current="page"{% endif %}>{{name}}</a>
 {% endfor %}{% endmacro %}
@@ -71,8 +71,12 @@
     <a class="brand-link" href="/" aria-label="RmsPronos, accueil">{{brand()}}</a>
     <nav class="primary" aria-label="Navigation principale">{{menu()}}</nav>
     <div class="user-links">
-      <a class="account" href="{{account}}" aria-label="{{'Mon compte' if g.user else 'Connexion'}}">{{icon(5)}}<span>{{'Mon compte' if g.user else 'Connexion'}}</span></a>
-      <a class="btn" href="{{cta}}">{{icon(4)}}{{cta_label}}</a>
+      {% if g.user or title!="Inscription" %}<a class="account" href="{{account}}" aria-label="{{'Mon compte' if g.user else 'Connexion'}}">{{icon(5)}}<span>{{'Mon compte' if g.user else 'Connexion'}}</span></a>{% endif %}
+      {% if title=='Inscription' and not g.user %}
+      <a class="btn" href="/connexion">Connexion</a>
+      {% else %}
+      <a class="btn {{'signup' if not g.user}}" href="{{cta}}">{{icon(4 if g.user else 16)}}{{cta_label}}</a>
+      {% endif %}
       <button type="button" class="plain menu-open" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false">{{icon(14)}}</button>
     </div>
   </div>
@@ -81,7 +85,7 @@
   <div class="wrap">
     <div class="bar">{{brand()}}<button class="plain menu-close" aria-label="Fermer le menu" autofocus>{{icon(13)}}</button></div>
     <nav aria-label="Navigation mobile">{{menu()}}</nav>
-    <div class="actions"><a href="{{account}}">{{icon(5)}}{{'Mon compte' if g.user else 'Connexion'}}</a><a href="{{cta}}" class="btn">{{icon(4)}}{{cta_label}}</a></div>
+    <div class="actions"><a href="{{account}}">{{icon(5)}}{{'Mon compte' if g.user else 'Connexion'}}</a><a href="{{cta}}" class="btn">{{icon(4 if g.user else 16)}}{{cta_label}}</a></div>
     {{signature()}}
   </div>
 </dialog>

@@ -2,10 +2,22 @@
   <small class="eyebrow">{{'Administrateur' if g.admin else 'Espace membre'}}</small>
   <h1>Mon compte<em>.</em></h1>
   <article class="identity">
-    <div>
-      <strong>{{g.user.email}}</strong>
-      <p>{{'Accès administrateur' if g.admin else 'Accès actif jusqu’au '~fmt(g.user.end) if g.active else 'Abonnement expiré' if g.user.end else 'Aucun abonnement actif'}}</p>
+    <div class="profile-owner">
+      <span class="monogram" aria-hidden="true">{{(nickname or g.user.email)[0]|upper}}</span>
+      <div>
+      <strong>{{nickname or g.user.email}}</strong>
+      {% if nickname %}<div class="profile-email">{{g.user.email}}</div>{% endif %}
+      <p>{{'Accès administrateur' if g.admin else 'Accès actif jusqu’au '~fmt(g.user.end) if g.active else 'Abonnement expiré' if g.user.end else 'Profil gratuit'}}</p>
       {% if g.user.plan %}<p>Demande de {{g.user.plan}} mois en attente de validation.</p>{% endif %}
+      <details class="edit-name">
+        <summary>Modifier mon profil</summary>
+        <form method="post" action="/compte/profil">{{csrf()}}
+          <label>Pseudo · facultatif<input name="nickname" maxlength="24" autocomplete="nickname" placeholder="Ton pseudo" value="{{nickname}}"></label>
+          <p class="info">Ce pseudo reste privé. Utilise ton e-mail pour te connecter.</p>
+          <button>Enregistrer mon profil</button>
+        </form>
+      </details>
+      </div>
     </div>
     <form method="post" action="/compte" class="actions">{{csrf()}}<a class="btn" href="{{'/admin' if g.admin else '/abonnements'}}">{{'Administration' if g.admin else 'Voir les offres'}} {{icon(8)}}</a><button class="ghost">Déconnexion</button></form>
   </article>
@@ -16,7 +28,14 @@
     <a href="/#mur">Voir le mur {{icon(8)}}</a>
   </nav>
   {% if g.active %}<section id="bankroll"><h2>Ma bankroll<em>.</em></h2>{% include 'bankroll.html' %}</section>
-  {% else %}<div class="notice"><div>{{icon(7)}}<h3>Suivi personnel</h3></div><p>Un abonnement actif permet de consulter les analyses, de définir ta bankroll et de suivre tes résultats.</p><a href="/#public">Voir le prono gratuit {{icon(8)}}</a></div>{% endif %}
+  {% else %}
+  <div class="notice free-space">
+    <small class="eyebrow">Accès gratuit</small>
+    <h2>À découvrir<em>.</em></h2>
+    <div class="actions"><a class="btn" href="/#public">Prono gratuit {{icon(8)}}</a><a class="btn ghost" href="/actualites">Actualités {{icon(8)}}</a><a class="textlink" href="/#bilan">Notre bilan {{icon(8)}}</a></div>
+    <p>Les pronostics privés, la bankroll et le suivi des paris sont réservés aux abonnés.</p>
+  </div>
+  {% endif %}
   <section id="tickets">
     <small class="eyebrow">Galerie personnelle</small>
     <h2>Mes tickets<em>.</em></h2>

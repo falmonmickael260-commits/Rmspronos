@@ -461,3 +461,25 @@ summary{padding:18px 0;color:var(--accent);font-weight:800}
  .bar{flex-wrap:wrap;height:auto;padding-block:12px}
  .primary{order:3;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;height:auto;width:100%}
 }
+
+/* Création gratuite et personnalisation du profil */
+.free-signup{margin-top:16px;max-width:40ch}
+.free-signup+form{margin-top:22px}
+.optional,.profile-email{color:var(--muted);font-weight:500;overflow-wrap:anywhere}
+.profile-owner{display:flex;gap:18px;align-items:flex-start;max-width:100%}
+.monogram{font:400 34px/1 var(--sport);display:grid;place-items:center;flex:none;width:62px;height:62px;color:var(--ink);background:var(--accent);transform:skewX(-6deg);overflow:hidden}
+.edit-name summary{padding:9px 0;font-size:15px}
+.edit-name form{max-width:370px;padding-top:10px}
+.edit-name label{margin-bottom:6px}
+.free-space .actions{margin:22px 0}
+.free-space .actions a{text-decoration:none}
+.free-space .actions .btn:not(.ghost){color:var(--ink)}
+@media(max-width:740px){
+ .profile-owner{gap:12px}
+ .monogram{width:44px;height:44px;font-size:28px}
+ .user-links .signup{padding-inline:10px}
+ .profile-owner strong{font-size:19px}
+}
+@media(max-width:365px){
+ .user-links .signup{font-size:12px;padding-inline:7px}
+}

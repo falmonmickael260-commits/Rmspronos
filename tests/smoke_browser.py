@@ -119,7 +119,12 @@ def moderate(app, admin, guest, articles):
 
 def sign_in(page, email):
     registration = email == MEMBER
-    page.goto("/inscription" if registration else "/connexion")
+    if registration:
+        page.goto("/")
+        page.locator("header a[href='/inscription']").tap()
+        expect(page).to_have_url("/inscription")
+    else:
+        page.goto("/connexion")
     form = page.locator("form:has([name=email])")
     form.locator("[name=email]").fill(email)
     form.locator("[name=pw]").fill(PASSWORD)
@@ -129,6 +134,7 @@ def sign_in(page, email):
         form.locator(".password button").tap()
         expect(form.locator("[name=pw]")).to_have_attribute("type", "password")
         form.locator("[name=adult]").check()
+        form.locator("[name=nickname]").fill("Alex")
     form.locator("button:not([type=button])").click()
     expect(page).to_have_url("/compte" if registration else "/admin")
 
@@ -157,6 +163,12 @@ def budget(member, amount):
 
 def subscribe(admin, member):
     sign_in(member, MEMBER)
+    expect(member.locator(".profile-owner strong")).to_have_text("Alex")
+    expect(member.locator(".identity")).to_contain_text("Profil gratuit")
+    member.locator(".edit-name summary").tap()
+    member.locator(".edit-name input[name=nickname]").fill("Alex RMS")
+    member.locator(".edit-name button").tap()
+    expect(member.locator(".profile-owner strong")).to_have_text("Alex RMS")
     member.goto("/abonnements")
     member.locator("[name=plan][value='3']").tap()
     expect(member).to_have_url("/compte")
@@ -315,7 +327,7 @@ def expiration(app, admin, member):
     member.locator("button[name=remove]").click()
     expect(member.locator("#suivi")).to_have_count(0)
     expect(member.locator("#balance")).to_have_value("")
-    member.locator(".identity form button").tap()
+    member.locator(".identity form[action='/compte'] button").tap()
     expect(member).to_have_url("/")
     member.goto("/compte")
     expect(member).to_have_url("/connexion")

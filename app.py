@@ -137,6 +137,10 @@ def init_db():
                 id INTEGER PRIMARY KEY, email TEXT UNIQUE, pw TEXT, admin INTEGER,
                 end INTEGER DEFAULT 0, plan INTEGER DEFAULT 0
             );
+            CREATE TABLE IF NOT EXISTS profiles (
+                uid INTEGER PRIMARY KEY REFERENCES users(id),
+                nickname TEXT NOT NULL DEFAULT ''
+            );
             CREATE TABLE IF NOT EXISTS public_posts (post INTEGER PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS tracked (
                 uid INTEGER, post INTEGER, stake INTEGER, price INTEGER, title TEXT,
@@ -454,6 +458,8 @@ DUMMY_HASH = generate_password_hash(secrets.token_hex(32))
 @app.route("/connexion", methods=["GET", "POST"])
 @app.route("/inscription", methods=["GET", "POST"])
 def auth():
+    if g.user:
+        return redirect("/compte")
     register = request.path == "/inscription"
     if request.method == "POST":
         check_limit()
@@ -462,14 +468,22 @@ def auth():
         if register:
             if not valid_credentials(email, pw) or request.form.get("adult") not in ("on", "1", "true"):
                 abort(400)
+            nickname = profile_name()
+            if nickname is None:
+                flash("Choisis un pseudo de 24 caractères maximum, sans caractères de contrôle.")
+                return page("Inscription"), 400
             try:
                 with db():
                     uid = q("INSERT INTO users(email,pw,admin) VALUES(?,?,0)",
                             email, generate_password_hash(pw)).lastrowid
+                    if nickname:
+                        q("INSERT INTO profiles(uid,nickname) VALUES(?,?)", uid, nickname)
             except sqlite3.IntegrityError:
                 flash("Inscription impossible. Essaie de te connecter.")
                 return redirect(request.path)
-            return sign_in(uid, False)
+            response = sign_in(uid, False)
+            flash("Ton profil gratuit est prêt. Bienvenue sur RmsPronos !")
+            return response
 
         user = q("SELECT id,pw,admin FROM users WHERE email=?", email).fetchone()
         digest = user["pw"] if user and user["pw"] else DUMMY_HASH
@@ -486,6 +500,28 @@ def sign_in(uid, admin):
     return redirect("/admin" if admin else "/compte")
 
 
+def profile_name():
+    name = request.form.get("nickname", "").strip()
+    if len(name) > 24 or not name.isprintable():
+        return None
+    return " ".join(name.split())
+
+
+@app.post("/compte/profil")
+def edit_profile():
+    if not g.user:
+        abort(403)
+    name = profile_name()
+    if name is None:
+        flash("Choisis un pseudo de 24 caractères maximum, sans caractères de contrôle.")
+        return redirect("/compte")
+    with db():
+        q("""INSERT INTO profiles(uid,nickname) VALUES(?,?)
+             ON CONFLICT(uid) DO UPDATE SET nickname=excluded.nickname""", g.user["id"], name)
+    flash("Ton profil a été mis à jour.")
+    return redirect("/compte")
+
+
 @app.route("/compte", methods=["GET", "POST"])
 def account():
     if request.method == "POST":
@@ -500,7 +536,9 @@ def account():
     if not g.user:
         return redirect("/connexion")
     choices = q("SELECT id,title,sport,kick FROM posts WHERE draft=0 ORDER BY kick DESC,id DESC").fetchall() if g.active else []
-    return page("Mon compte", photos=tickets.collection(q), choices=choices)
+    profile = q("SELECT nickname FROM profiles WHERE uid=?", g.user["id"]).fetchone()
+    return page("Mon compte", photos=tickets.collection(q), choices=choices,
+                nickname=profile["nickname"] if profile else "")
 
 
 @app.get("/pronostics")

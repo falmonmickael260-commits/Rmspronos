@@ -12,7 +12,7 @@
         <div class="line"><h2>{{n}} mois</h2>{{icon(4)}}</div>
         <strong>{{price}} €</strong>
         <p>{{'Soit environ 6,66 € par mois.' if n==3 else 'Un mois, sans engagement.'}}</p>
-        {% if not g.user %}<a class="btn" href="/inscription">Créer mon compte {{icon(8)}}</a>
+        {% if not g.user %}<a class="btn" href="/inscription">Créer mon profil gratuit {{icon(8)}}</a>
         {% elif not g.admin %}<form method="post">{{csrf()}}<button name="plan" value="{{n}}" {{'disabled' if g.user.plan==n}}>{{'Demande envoyée' if g.user.plan==n else 'Demander '~n~' mois'}} {{icon(6)}}</button></form>
         {% else %}<a class="btn" href="/admin?view=members">Gérer les accès {{icon(8)}}</a>{% endif %}
       </div>

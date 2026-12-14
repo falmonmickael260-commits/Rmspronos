@@ -221,6 +221,26 @@ class ApplicationTests(unittest.TestCase):
         self.assertEqual(self.guest.get("/compte").location, "/connexion")
         self.assertEqual(self.post(self.guest, "/connexion", **form).location, "/compte")
 
+    def test_free_profile(self):
+        form = dict(email="nouvelle@example.test", pw=secrets.token_urlsafe(24), adult="on")
+        self.assertEqual(self.post(self.guest, "/compte/profil", nickname="Test").status_code,403)
+        self.assertEqual(self.post(self.guest, "/inscription", nickname="a"*25, **form).status_code,400)
+        self.assertEqual(self.post(self.guest, "/inscription", nickname="Alex", **form).location,"/compte")
+        self.assertIn("Alex", self.guest.get("/compte").text)
+        self.assertEqual(tuple(self.query("SELECT admin,plan,end FROM users WHERE email=?",form["email"])[0]),(0,0,0))
+        self.assertEqual(self.guest.get("/pronostics").location, "/abonnements")
+        self.assertEqual(self.guest.get("/admin").status_code,403)
+        self.post(self.guest,"/compte/profil",nickname="Test <b>Profil</b>",admin="1",end="9999999999")
+        self.assertIn("Test &lt;b&gt;Profil&lt;/b&gt;",self.guest.get("/compte").text)
+        self.assertEqual(self.guest.get("/admin").status_code,403)
+        self.assertNotIn("Test &lt;b&gt;Profil", self.member.get("/compte").text)
+        self.post(self.guest,"/compte")
+        self.guest.get("/connexion")
+        self.assertEqual(self.post(self.guest,"/connexion",**form).location,"/compte")
+        self.assertIn("Test &lt;b&gt;Profil&lt;/b&gt;",self.guest.get("/compte").text)
+        self.post(self.guest,"/compte/profil",nickname="")
+        self.assertNotIn("Test &lt;b&gt;Profil", self.guest.get("/compte").text)
+
     def test_errors(self):
         self.assertIn("Page introuvable", self.guest.get("/absente").text)
         self.assertIn("GET", self.guest.post("/rubriques").headers["Allow"])
