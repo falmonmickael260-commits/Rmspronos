@@ -20,7 +20,9 @@ Python 3.11+ sous Linux avec fuseaux horaires installés. Dans le dossier extrai
 
 Choisir deux e-mails distincts avant l'ouverture des inscriptions et deux mots de passe uniques de 12 caractères minimum. Aucun compte préinstallé. Ouvrir http://localhost:3000/connexion puis /admin. Ne jamais partager la base rms.db. Sans SECRET_KEY stable, les sessions sont invalidées à chaque redémarrage.
 
-Les membres s'inscrivent puis demandent une durée dans Abonnements. Une demande ne donne aucun droit. Dans Administration, sélectionner la durée puis Valider pour activer ou prolonger à partir de la date de fin. Chaque validation ajoute la durée choisie. Révoquer coupe l'accès aux prochaines requêtes. Les dates sont en heure de Paris. Les pronostics sont classés par date de rencontre. Aucun paiement, prélèvement ou envoi de mail.
+Depuis **Créer mon profil**, les nouveaux membres confirment leur adresse avec le lien reçu par e-mail, puis choisissent leur mot de passe et un pseudo privé facultatif. Le lien expire après une heure. Voir [le réglage de Brevo](DEPLOIEMENT.md#vérification-des-adresses). Sans service configuré, les demandes sont conservées au maximum 48 heures en attente d’envoi. Les anciens profils conservent leur accès.
+
+Les membres inscrits demandent une durée dans Abonnements. Une demande ne donne aucun droit. Dans Administration, sélectionner la durée puis Valider pour activer ou prolonger à partir de la date de fin. Chaque validation ajoute la durée choisie. Révoquer coupe l'accès aux prochaines requêtes. Les dates sont en heure de Paris. Les pronostics sont classés par date de rencontre. Aucun paiement ni prélèvement.
 
 ## Avant production
 - Isoler le port 3000 derrière un proxy HTTPS, lancer avec HTTPS=1 et configurer le proxy pour limiter les requêtes par IP réelle. Sans configuration adaptée le serveur partage la limite de 15 tentatives par 10 minutes entre les clients du proxy.

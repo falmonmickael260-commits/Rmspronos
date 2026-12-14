@@ -26,6 +26,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 import news
 import tickets
+import verification
 
 
 os.umask(0o077)
@@ -163,6 +164,7 @@ def init_db():
             CREATE INDEX IF NOT EXISTS attempts_ip ON attempts(ip,t);
             CREATE INDEX IF NOT EXISTS members_plan ON users(plan DESC,email) WHERE admin=0;
         """)
+        db().executescript(verification.SCHEMA)
         columns = {row["name"] for row in q("PRAGMA table_info(posts)")}
         for field in (
             "rate INTEGER", "draft INTEGER DEFAULT 0", "selection TEXT DEFAULT ''",
@@ -463,34 +465,87 @@ def auth():
     register = request.path == "/inscription"
     if request.method == "POST":
         check_limit()
-        email = request.form["email"].strip().lower()
-        pw = request.form["pw"]
+        email = request.form.get("email", "").strip().lower()
         if register:
-            if not valid_credentials(email, pw) or request.form.get("adult") not in ("on", "1", "true"):
-                abort(400)
-            nickname = profile_name()
-            if nickname is None:
-                flash("Choisis un pseudo de 24 caractères maximum, sans caractères de contrôle.")
-                return page("Inscription"), 400
-            try:
-                with db():
-                    uid = q("INSERT INTO users(email,pw,admin) VALUES(?,?,0)",
-                            email, generate_password_hash(pw)).lastrowid
-                    if nickname:
-                        q("INSERT INTO profiles(uid,nickname) VALUES(?,?)", uid, nickname)
-            except sqlite3.IntegrityError:
-                flash("Inscription impossible. Essaie de te connecter.")
-                return redirect(request.path)
-            response = sign_in(uid, False)
-            flash("Ton profil gratuit est prêt. Bienvenue sur RmsPronos !")
-            return response
-
+            if not verification.valid_email(email) or request.form.get("adult") != "on":
+                flash("Vérifie ton adresse e-mail et confirme que tu as au moins 18 ans.")
+                return page("Inscription", mail_ready=verification.ready()), 400
+            success = verification.enqueue(db(), email)
+            session["registration"] = email
+            if not success:
+                flash("L’envoi est retardé. Réessaie dans quelques minutes.")
+            return redirect("/inscription/demande")
+        pw = request.form["pw"]
         user = q("SELECT id,pw,admin FROM users WHERE email=?", email).fetchone()
         digest = user["pw"] if user and user["pw"] else DUMMY_HASH
         if len(pw) <= 256 and check_password_hash(digest, pw) and user:
             return sign_in(user["id"], user["admin"])
         flash("Identifiants incorrects.")
-    return page("Inscription" if register else "Connexion")
+    return page("Inscription" if register else "Connexion", mail_ready=verification.ready())
+
+
+@app.get("/inscription/demande")
+def requested():
+    if g.user:
+        return redirect("/compte")
+    if not session.get("registration"):
+        return redirect("/inscription")
+    return page("Inscription", step="requested", mail_ready=verification.ready(),
+                address=session["registration"])
+
+
+@app.route("/verification", methods=["GET", "POST"])
+def verify_email():
+    if g.user:
+        return redirect("/compte")
+    if request.method == "GET":
+        return page("Inscription", step="link")
+    key = request.form.get("key", "").strip().split("#")[-1]
+    if re.fullmatch(r"[a-zA-Z0-9_-]{43}", key):
+        session["registration_digest"] = verification.fingerprint(key)
+        return redirect("/inscription/profil")
+    flash("Lien incomplet. Ouvre le lien reçu par e-mail ou demande un nouvel envoi.")
+    return redirect("/inscription")
+
+
+@app.route("/inscription/profil", methods=["GET", "POST"])
+def finish_registration():
+    if g.user:
+        return redirect("/compte")
+    digest = session.get("registration_digest", "")
+    record = q("SELECT email FROM registrations WHERE digest=? AND sent>?",
+               digest, int(time.time()) - verification.LINK_LIFE).fetchone()
+    if not record:
+        session.pop("registration_digest", None)
+        flash("Ce lien est invalide, expiré ou déjà utilisé. Demande un nouveau lien ou connecte-toi.")
+        return redirect("/inscription")
+    email = record["email"]
+    if request.method == "GET":
+        return page("Inscription", step="finish", address=email)
+    nickname = profile_name()
+    pw = request.form.get("pw", "")
+    if nickname is None or not valid_credentials(email, pw) or request.form.get("adult") != "on":
+        flash("Vérifie ton pseudo, ton mot de passe (12 à 256 caractères) et la confirmation de majorité.")
+        return page("Inscription", step="finish", address=email), 400
+    hashed = generate_password_hash(pw)
+    with db():
+        now = int(time.time())
+        used = q("DELETE FROM registrations WHERE digest=? AND email=? AND sent>?",
+                 digest, email, now - verification.LINK_LIFE)
+        if not used.rowcount:
+            flash("Ce lien a expiré ou a déjà servi.")
+            return redirect("/inscription")
+        user = q("INSERT OR IGNORE INTO users(email,pw,admin) VALUES(?,?,0)", email, hashed)
+        if not user.rowcount:
+            flash("Un profil existe déjà pour cette adresse. Connecte-toi.")
+            return redirect("/connexion")
+        uid = user.lastrowid
+        q("INSERT INTO verified_emails(uid,verified_at) VALUES(?,?)", uid, now)
+        if nickname:
+            q("INSERT INTO profiles(uid,nickname) VALUES(?,?)", uid, nickname)
+    response = sign_in(uid, False)
+    flash("Adresse vérifiée. Bienvenue sur RmsPronos !")
+    return response
 
 
 def sign_in(uid, admin):
@@ -921,6 +976,7 @@ def run():
             trusted_proxy=str(ipaddress.ip_address(proxy)), trusted_proxy_count=1,
             trusted_proxy_headers={"x-forwarded-for"},
         )
+    verification.start(app, db)
     serve(
         app, host=os.getenv("BIND_HOST", "0.0.0.0"), port=int(os.getenv("PORT", "3000")),
         url_scheme="https" if app.config["SESSION_COOKIE_SECURE"] else "http",

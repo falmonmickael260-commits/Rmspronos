@@ -36,6 +36,24 @@ La commande `admin` crée un administrateur. Sur une installation neuve, la rép
 | `NEWS_AUTO` | `0` pour arrêter la veille automatique en arrière-plan. Les articles vérifiés restent consultables. |
 | `NEWS_FEEDS` | Chemin absolu du fichier privé des flux additionnels autorisés. Voir la documentation éditoriale. |
 
+## Vérification des adresses
+
+Dans Brevo, valider l’expéditeur et activer les e-mails transactionnels. Créer une clé API dédiée à RmsPronos. Dans Railway, ouvrir les variables du service de production, enregistrer les valeurs suivantes puis appliquer les changements.
+
+| Nom | Valeur |
+| --- | --- |
+| `MAIL_FROM` | L’adresse validée dans Brevo, sans nom ni chevrons. |
+| `BREVO_API_KEY` | La clé API Brevo, conservée dans les secrets Railway. |
+| `SITE_URL` | L’origine HTTPS publique exacte, sans chemin. |
+
+L’application utilise l’API HTTPS de Brevo. Les secrets ne vont ni dans le dépôt, ni dans les journaux, ni dans les messages d’assistance. Désactiver le suivi des clics pour les liens de vérification. Vérifier la réception sur une adresse contrôlée et la conservation de la partie après le signe #. L’e-mail contient aussi le lien complet à copier. Les tests du dépôt simulent l’envoi.
+
+Sans configuration complète, seule la préinscription est ouverte. Une demande non envoyée expire en 48 heures. Le serveur lancé par `python app.py` traite les demandes en attente dès le démarrage puis toutes les minutes. Vérifier le journal transactionnel Brevo en cas de non-réception. Un refus HTTP est signalé sans données personnelles dans les journaux de l’application.
+
+Chaque envoi crée un lien aléatoire valable une heure. Seule son empreinte est conservée dans SQLite. Un nouvel envoi réussi remplace le précédent. Les demandes sont limitées à un envoi par minute et quatre essais par demande. La visite du lien ne suffit pas à créer un compte. Le choix du mot de passe et la confirmation de majorité consomment le lien dans une transaction unique. Aucun compte antérieur n’est marqué comme vérifié par la migration.
+
+## Proxy HTTPS
+
 Exemple de bloc Nginx pour le serveur HTTPS du domaine choisi, après configuration des certificats et redirection des accès HTTP.
 
 ```nginx
@@ -54,7 +72,7 @@ Ajouter une limitation des requêtes en amont et rejeter tout autre nom d’hôt
 
 - La veille récupère des sujets. La rédaction valide le titre, la date et le résumé avant publication dans **Administration → Actualités**. Une indisponibilité du flux ne doit pas conduire à supprimer `news.db`. Le lot livré dans `news_seed.json` sert également de repli.
 - Conserver les sauvegardes chiffrées, les clés, les bases et les fichiers de configuration hors du dépôt. Surveiller les erreurs applicatives, le stockage et les mises à jour des dépendances.
-- Avant ouverture commerciale, compléter les mentions légales, la politique de confidentialité et les conditions de vente. Évaluer les obligations liées aux jeux d’argent dans les pays visés. L’âge reste déclaré par l’utilisateur. Le site ne prélève aucun paiement et ne place aucun pari. La validation des adresses, la récupération par e-mail et l’authentification multifacteur restent à intégrer ou à assurer par un service adapté.
+- Avant ouverture commerciale, compléter les mentions légales, la politique de confidentialité et les conditions de vente. Évaluer les obligations liées aux jeux d’argent dans les pays visés. L’âge reste déclaré par l’utilisateur. Le site ne prélève aucun paiement et ne place aucun pari. La récupération par e-mail et l’authentification multifacteur restent à intégrer ou à assurer par un service adapté.
 
 ## Migration de la galerie
 

@@ -30,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ADMIN = "redaction@example.test"
 MEMBER = "membre@example.test"
 PASSWORD = secrets.token_urlsafe(24)
+MAILBOX = {}
 VIP = "Test privé"
 FREE = "Test public"
 PARIS = ZoneInfo("Europe/Paris")
@@ -39,7 +40,7 @@ PARIS = ZoneInfo("Europe/Paris")
 def temporary_site():
     with tempfile.TemporaryDirectory() as folder, chdir(folder):
         target = Path(folder).resolve()
-        for name in ("app.py", "news.py", "tickets.py"):
+        for name in ("app.py", "news.py", "tickets.py", "verification.py"):
             shutil.copyfile(ROOT / name, target / name)
         # Réserver deux vraies brèves à la simulation locale du flux RSS.
         articles = json.loads((ROOT / "news_seed.json").read_text(encoding="utf-8"))
@@ -52,6 +53,9 @@ def temporary_site():
                           NEWS_FEEDS="", SECRET_KEY=secrets.token_hex(32))
         sys.path.insert(0, folder)
         import app
+        app.verification.ready = lambda: True
+        app.verification.send = lambda email, link: MAILBOX.update({email:link}) or True
+        app.app.config["SITE_URL"] = "https://rms.example.test"
 
         with app.app.app_context():
             if Path(app.q("pragma database_list").fetchone()[2]).resolve() != database:
@@ -127,6 +131,13 @@ def sign_in(page, email):
         page.goto("/connexion")
     form = page.locator("form:has([name=email])")
     form.locator("[name=email]").fill(email)
+    if registration:
+        form.locator("[name=adult]").check()
+        form.locator("button").click()
+        expect(page).to_have_url("/inscription/demande")
+        page.goto(MAILBOX[email].removeprefix("https://rms.example.test"))
+        expect(page).to_have_url("/inscription/profil")
+        form = page.locator("form:has([name=nickname])")
     form.locator("[name=pw]").fill(PASSWORD)
     if registration:
         form.locator(".password button").tap()

@@ -24,7 +24,10 @@ class ApplicationTests(unittest.TestCase):
         import app
 
         self.site = app
-        self.enterContext(patch.dict(app.app.config, DATABASE=database, TESTING=True))
+        self.enterContext(patch.dict(os.environ, BREVO_API_KEY="test-only", MAIL_FROM="rms@example.test"))
+        self._send_real = app.verification.send
+        self.sender = self.enterContext(patch.object(app.verification, "send", return_value=True))
+        self.enterContext(patch.dict(app.app.config, DATABASE=database, TESTING=True, SITE_URL="https://rms.example.test"))
         with app.app.app_context(), app.db():
             app.init_db()
             app.db().executemany("INSERT INTO users(id,email,admin,end) VALUES(?,?,?,?)", [
@@ -211,10 +214,95 @@ class ApplicationTests(unittest.TestCase):
             self.post(self.admin, path, action="reject")
             reject.assert_called_once_with(7)
 
+    def signup_link(self, email):
+        self.sender.reset_mock()
+        response = self.post(self.guest, "/inscription", adult="on", email=email)
+        self.assertEqual(response.location, "/inscription/demande")
+        self.assertFalse(self.query("SELECT id FROM users WHERE email=?", email))
+        recipient, link = self.sender.call_args.args
+        self.assertEqual(recipient, email)
+        self.assertTrue(link.startswith("https://rms.example.test/verification#"))
+        self.assertNotIn(link.split("#")[1], self.query("SELECT digest FROM registrations WHERE email=?", email)[0][0])
+        return link
+
+    def open_link(self, client, link):
+        self.assertEqual(self.post(client, "/verification", key=link).location, "/inscription/profil")
+        return client.get("/inscription/profil")
+
+    def test_email_required(self):
+        email = "profil@example.test"
+        link = self.signup_link(email)
+        self.assertEqual(self.post(self.guest, "/inscription/profil", pw=secrets.token_urlsafe(24)).location, "/inscription")
+        self.assertEqual(self.open_link(self.guest, "a"*43).location, "/inscription")
+        self.assertEqual(self.open_link(self.guest, link).status_code, 200)
+        other = self.client()
+        self.assertIn(email, self.open_link(other, link).text)
+        self.assertEqual(self.post(other, "/inscription/profil", pw="short", adult="on").status_code, 400)
+        form = dict(pw=secrets.token_urlsafe(24), adult="on", admin="1",email="other@example.test")
+        self.assertEqual(self.post(other, "/inscription/profil", **form).location, "/compte")
+        self.assertEqual(self.post(self.guest, "/inscription/profil", **form).location, "/inscription")
+        self.assertEqual(self.open_link(self.guest, link).location, "/inscription")
+        self.assertEqual(tuple(self.query("SELECT email,admin FROM users JOIN verified_emails ON users.id=uid")[0]), (email,0))
+        self.assertEqual(self.guest.get("/compte").location, "/connexion")
+
+    def test_email_resend(self):
+        email = "autre@example.test"
+        link = self.signup_link(email)
+        self.post(self.guest, "/inscription", adult="on", email=email)
+        self.sender.assert_called_once()
+        self.query("UPDATE registrations SET last_try=last_try-61")
+        new_link = self.signup_link(email)
+        self.assertNotEqual(new_link, link)
+        self.assertEqual(self.open_link(self.guest, link).location, "/inscription")
+        self.query("UPDATE registrations SET sent=sent-3601")
+        self.assertEqual(self.open_link(self.guest, new_link).location, "/inscription")
+        self.post(self.guest, "/inscription", adult="on", email="actif@example.test")
+        self.sender.assert_called_once()
+
+    def test_unavailable_email_queue(self):
+        with patch.dict(os.environ, BREVO_API_KEY=""):
+            self.assertIn("Préinscriptions", self.guest.get("/inscription").text)
+            self.post(self.guest, "/inscription", adult="on", email="attente@example.test")
+            self.post(self.guest, "/inscription", adult="on", email="expire@example.test")
+            self.assertIn("48 heures", self.guest.get("/inscription/demande").text)
+            self.sender.assert_not_called()
+        self.query("UPDATE registrations SET created=created-172805 WHERE email='expire@example.test'")
+        self.query("UPDATE registrations SET created=created-20")
+        with self.site.app.app_context():
+            self.site.verification.process_queue(self.site.db())
+            self.site.verification.process_queue(self.site.db())
+        self.sender.assert_called_once()
+        self.assertEqual(self.sender.call_args.args[0], "attente@example.test")
+        self.assertEqual(len(self.query("SELECT * FROM registrations")), 1)
+        self.assertEqual(len(self.query("SELECT * FROM users")), 3)
+
+    def test_failed_email(self):
+        self.sender.return_value = False
+        for address in ("a@b", "a@b.com,c@d.com", "a@b.com\nBcc:x@y.fr"):
+            self.assertEqual(self.post(self.guest, "/inscription", adult="on",email=address).status_code,400)
+        self.sender.assert_not_called()
+        self.post(self.guest, "/inscription", adult="on", email="absent@example.test")
+        self.assertIn("retardé",self.guest.get("/inscription/demande").text)
+        self.assertIsNone(self.query("SELECT digest FROM registrations")[0][0])
+        self.assertEqual(len(self.query("SELECT * FROM users")), 3)
+
+    def test_brevo(self):
+        with patch("http.client.HTTPSConnection") as https:
+            connection = https.return_value
+            connection.getresponse.return_value.status = 201
+            with self.site.app.app_context():
+                self.assertTrue(self._send_real("test@example.test", "https://rms.example.test/verification#example"))
+            https.assert_called_once_with("api.brevo.com", timeout=8)
+            data = json.loads(connection.request.call_args.args[2])
+            self.assertIn("verification#example",data["htmlContent"])
+            self.assertEqual(data["to"],[dict(email="test@example.test")])
+            self.assertNotIn("test-only",str(data))
+
     def test_session(self):
         form = dict(email="nouveau@example.test", pw=secrets.token_urlsafe(24))
         self.assertEqual(self.post(self.guest, "/inscription", **form).status_code, 400)
-        self.assertEqual(self.post(self.guest, "/inscription", adult="on", **form).location, "/compte")
+        self.open_link(self.guest,self.signup_link(form["email"]))
+        self.assertEqual(self.post(self.guest, "/inscription/profil", adult="on", **form).location, "/compte")
         previous = self.guest.get_cookie("session").value
         self.post(self.guest, "/compte")
         self.guest.set_cookie("session", previous)
@@ -224,8 +312,9 @@ class ApplicationTests(unittest.TestCase):
     def test_free_profile(self):
         form = dict(email="nouvelle@example.test", pw=secrets.token_urlsafe(24), adult="on")
         self.assertEqual(self.post(self.guest, "/compte/profil", nickname="Test").status_code,403)
-        self.assertEqual(self.post(self.guest, "/inscription", nickname="a"*25, **form).status_code,400)
-        self.assertEqual(self.post(self.guest, "/inscription", nickname="Alex", **form).location,"/compte")
+        self.open_link(self.guest,self.signup_link(form["email"]))
+        self.assertEqual(self.post(self.guest, "/inscription/profil", nickname="a"*25, **form).status_code,400)
+        self.assertEqual(self.post(self.guest, "/inscription/profil", nickname="Alex", **form).location,"/compte")
         self.assertIn("Alex", self.guest.get("/compte").text)
         self.assertEqual(tuple(self.query("SELECT admin,plan,end FROM users WHERE email=?",form["email"])[0]),(0,0,0))
         self.assertEqual(self.guest.get("/pronostics").location, "/abonnements")

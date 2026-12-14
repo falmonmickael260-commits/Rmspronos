@@ -34,6 +34,12 @@
   menu.onclose = () => toggle.setAttribute('aria-expanded','false');
   menu.addEventListener('click', e => { if (e.target.closest('a')) menu.close(); });
   addEventListener('resize', () => { if (menu.open && !toggle.offsetWidth) menu.close(); });
+  const mailLink = $('#mail-link');
+  if (mailLink && /^#[A-Za-z0-9_-]{43}$/.test(location.hash)) {
+    mailLink.elements.key.value = location.hash.slice(1);
+    history.replaceState(null, '', location.pathname);
+    mailLink.requestSubmit();
+  }
   const password = $('#password');
   if (password) $('.password button').onclick = e => {
     const show = password.type === 'password';
