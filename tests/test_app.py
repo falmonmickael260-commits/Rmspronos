@@ -43,7 +43,7 @@ class ApplicationTests(unittest.TestCase):
     def client(self, uid=None):
         c = self.site.app.test_client()
         with c.session_transaction() as s:
-            s.update(uid=uid, token=secrets.token_hex(24))
+            s.update(uid=uid, token=secrets.token_hex(24), admin_at_login=uid == 1)
             s.permanent = bool(uid)
         return c
 
@@ -228,6 +228,63 @@ class ApplicationTests(unittest.TestCase):
     def open_link(self, client, link):
         self.assertEqual(self.post(client, "/verification", key=link).location, "/inscription/profil")
         return client.get("/inscription/profil")
+
+    def test_invitation(self):
+        email = "testeur@example.test"
+        code = secrets.token_hex(12).upper()
+        digest = self.site.verification.fingerprint(email + "\0" + code)
+        now = int(time.time())
+        form = dict(email=email, invite=code.lower(), adult="on", pw=secrets.token_hex(4)[:7], admin="1")
+        self.assertIn('minlength="7"', self.guest.get("/invitation").text)
+        with patch.dict(os.environ, RMS_TEAM_INVITES=f"{now-1}:{digest}"):
+            self.assertEqual(self.post(self.guest, "/invitation", **form).status_code,403)
+        with patch.dict(os.environ, RMS_TEAM_INVITES=f"{now+60}:{digest}"):
+            for key, value, status in [("email","other@example.test",403), ("invite","invalid",403),
+                                       ("adult","",400),("pw","123456",400)]:
+                self.assertEqual(self.post(self.guest,"/invitation",**{**form,key:value}).status_code,status)
+            self.assertEqual(self.post(self.guest,"/invitation",**form).location,"/admin")
+            self.assertEqual(self.guest.get("/pronostics").status_code,200)
+            self.assertEqual(self.guest.get("/admin").status_code,200)
+            user = self.query("SELECT * FROM users WHERE email=?",email)[0]
+            self.assertEqual(user["admin"],1)
+            self.assertFalse(self.query("SELECT * FROM verified_emails"))
+            self.assertEqual(self.post(self.client(),"/invitation",**form).location,"/connexion")
+            self.assertEqual(self.query("SELECT end FROM users WHERE email=?",email)[0][0],user["end"])
+            self.assertEqual(self.query("SELECT count(*) FROM team_invitations")[0][0],1)
+            self.query("UPDATE team_invitations SET activated=1")
+            self.assertEqual(self.guest.get("/admin").status_code,200)
+            self.assertEqual(self.guest.get("/pronostics").status_code,200)
+            self.assertEqual(self.guest.get("/compte").status_code,200)
+            self.sender.assert_not_called()
+
+    def test_invitation_existing_profile(self):
+        email = "testeur@example.test"
+        code = secrets.token_hex(12).upper()
+        password = secrets.token_hex(5)[:7]
+        self.open_link(self.guest, self.signup_link(email))
+        self.assertEqual(self.post(self.guest, "/inscription/profil",adult="on",pw=password).location,"/compte")
+        self.assertEqual(self.guest.get("/admin").status_code,403)
+        digest = self.site.verification.fingerprint(email + "\0" + code)
+        form = dict(email=email, invite=code, adult="on", pw=secrets.token_hex(10))
+        with patch.dict(os.environ, RMS_TEAM_INVITES=f"{int(time.time())+60}:{digest}"):
+            self.assertEqual(self.post(self.client(), "/invitation", **form).status_code,403)
+            self.assertEqual(self.query("SELECT end FROM users WHERE email=?",email)[0][0],0)
+            form["pw"] = password
+            invited = self.client()
+            self.assertEqual(self.post(invited, "/invitation", **form).location,"/admin")
+            self.assertEqual(self.guest.get("/admin").status_code,403)
+            self.assertEqual(invited.get("/admin").status_code,200)
+            self.assertEqual(self.query("SELECT count(*) FROM team_invitations")[0][0],1)
+
+    def test_admin_minimum(self):
+        email = "new-admin@example.test"
+        password = secrets.token_hex(5)[:7]
+        with self.site.app.app_context(), patch("builtins.input",return_value=email), patch("builtins.print"), \
+                patch("getpass.getpass",side_effect=[password[:6],password]):
+            with self.assertRaises(SystemExit):
+                self.site.create_admin()
+            self.site.create_admin()
+        self.assertEqual(self.post(self.guest,"/connexion",email=email,pw=password).location,"/admin")
 
     def test_email_required(self):
         email = "profil@example.test"

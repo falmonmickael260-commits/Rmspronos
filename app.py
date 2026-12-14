@@ -142,6 +142,10 @@ def init_db():
                 uid INTEGER PRIMARY KEY REFERENCES users(id),
                 nickname TEXT NOT NULL DEFAULT ''
             );
+            CREATE TABLE IF NOT EXISTS team_invitations (
+                digest TEXT PRIMARY KEY, uid INTEGER UNIQUE NOT NULL REFERENCES users(id),
+                activated INTEGER NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS public_posts (post INTEGER PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS tracked (
                 uid INTEGER, post INTEGER, stake INTEGER, price INTEGER, title TEXT,
@@ -243,7 +247,8 @@ def before():
         g.user = q("""
             SELECT id,email,admin,end,plan FROM users WHERE id=?
             AND NOT EXISTS (SELECT 1 FROM revoked_sessions WHERE token_hash=?)
-        """, session["uid"], session_digest()).fetchone()
+            AND (admin=0 OR ?=1)
+        """, session["uid"], session_digest(), bool(session.get("admin_at_login"))).fetchone()
         if not g.user:
             session.clear()
     if request.endpoint == "ticket_upload":
@@ -448,7 +453,7 @@ def check_limit():
 
 def valid_credentials(email, pw):
     return (
-        12 <= len(pw) <= 256 and len(email) <= 254 and email.isprintable()
+        7 <= len(pw) <= 256 and len(email) <= 254 and email.isprintable()
         and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
     )
 
@@ -525,7 +530,7 @@ def finish_registration():
     nickname = profile_name()
     pw = request.form.get("pw", "")
     if nickname is None or not valid_credentials(email, pw) or request.form.get("adult") != "on":
-        flash("Vérifie ton pseudo, ton mot de passe (12 à 256 caractères) et la confirmation de majorité.")
+        flash("Vérifie ton pseudo, ton mot de passe (7 à 256 caractères) et la confirmation de majorité.")
         return page("Inscription", step="finish", address=email), 400
     hashed = generate_password_hash(pw)
     with db():
@@ -548,10 +553,70 @@ def finish_registration():
     return response
 
 
+def valid_invitation(digest):
+    now = int(time.time())
+    for item in os.getenv("RMS_TEAM_INVITES", "").split(",")[:2]:
+        expiry, _, expected = item.partition(":")
+        if (re.fullmatch(r"[0-9]{10}", expiry) and int(expiry) > now
+                and re.fullmatch(r"[0-9a-f]{64}", expected)
+                and secrets.compare_digest(expected, digest)):
+            return True
+    return False
+
+
+@app.route("/invitation", methods=["GET", "POST"])
+def team_invitation():
+    if g.user:
+        flash("Déconnecte-toi puis rouvre l’invitation pour activer ton accès.")
+        return redirect("/compte")
+    if request.method == "GET":
+        return page("Inscription", step="invitation")
+    check_limit()
+    email = request.form.get("email", "").strip().lower()
+    code = request.form.get("invite", "").strip().upper().replace("-", "").replace(" ", "")
+    digest = verification.fingerprint(email + "\0" + code)
+    pw = request.form.get("pw", "")
+    if not valid_credentials(email, pw) or request.form.get("adult") != "on":
+        flash("Vérifie ton adresse, ton mot de passe (7 à 256 caractères) et la confirmation de majorité.")
+        return page("Inscription", step="invitation"), 400
+    if not valid_invitation(digest):
+        flash("Vérifie l’adresse associée au code. L’invitation peut aussi avoir expiré.")
+        return page("Inscription", step="invitation"), 403
+    user = q("SELECT id,pw,admin FROM users WHERE email=?", email).fetchone()
+    if user:
+        if user["admin"]:
+            flash("Ce compte a déjà accès à l’administration. Connecte-toi.")
+            return redirect("/connexion")
+        if not user["pw"] or not check_password_hash(user["pw"], pw):
+            flash("Cette adresse a déjà un compte. Utilise son mot de passe actuel.")
+            return page("Inscription", step="invitation"), 403
+    else:
+        hashed = generate_password_hash(pw)
+    try:
+        with db():
+            now = int(time.time())
+            if not valid_invitation(digest):
+                abort(403)
+            if user:
+                uid = user["id"]
+            else:
+                uid = q("INSERT INTO users(email,pw,admin) VALUES(?,?,0)", email, hashed).lastrowid
+            # Toute collision annule la transaction entière, y compris l’inscription.
+            q("INSERT INTO team_invitations(digest,uid,activated) VALUES(?,?,?)", digest, uid, now)
+            q("UPDATE users SET admin=1,plan=0 WHERE id=? AND admin=0", uid)
+            q("DELETE FROM registrations WHERE email=?", email)
+    except sqlite3.IntegrityError:
+        flash("Ce compte ou cette invitation a déjà servi. Connecte-toi pour retrouver ton profil.")
+        return redirect("/connexion")
+    response = sign_in(uid, True)
+    flash("Ton accès administrateur est activé. Bienvenue dans l’équipe !")
+    return response
+
+
 def sign_in(uid, admin):
     session.clear()
     session.permanent = True
-    session.update(uid=uid, token=secrets.token_hex(24))
+    session.update(uid=uid, token=secrets.token_hex(24), admin_at_login=bool(admin))
     return redirect("/admin" if admin else "/compte")
 
 
@@ -952,7 +1017,7 @@ def create_admin():
     email = input("Adresse e-mail : ").strip().lower()
     password = getpass.getpass("Mot de passe : ")
     if not valid_credentials(email, password):
-        sys.exit("Adresse ou mot de passe invalide.")
+        sys.exit("Adresse invalide ou mot de passe hors limite (7 à 256 caractères).")
     try:
         with app.app_context(), db():
             q("INSERT INTO users(email,pw,admin) VALUES(?,?,1)", email, generate_password_hash(password))

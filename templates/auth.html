@@ -1,4 +1,5 @@
 {% set join = title=='Inscription' %}
+{% set invitation = step=='invitation' %}
 {% set finish = step=='finish' %}
 <section class="auth">
   <div class="portrait" data-mask>
@@ -29,9 +30,16 @@
     </form>
     <p><a href="/inscription">Demander un autre lien</a></p>
     {% else %}
+    {% if invitation %}
+    <small class="eyebrow">Invitation privée · Équipe</small>
+    <h1>Accès admin<em>.</em></h1>
+    <p class="free-signup">Accès permanent aux pronostics VIP, à la publication et à la gestion des membres.</p>
+    <p>Entre l’adresse invitée et ton code personnel. Choisis un mot de passe ou utilise ton mot de passe actuel si tu as déjà un compte.</p>
+    {% else %}
     <small class="eyebrow">{{'Adresse vérifiée · Étape 2 sur 2' if finish else 'Profil gratuit · Étape 1 sur 2' if join else 'Espace membre'}}</small>
     <h1>{{'Ton profil' if finish else title}}<em>.</em></h1>
-    {% if join and not finish %}
+    {% endif %}
+    {% if join and not finish and not invitation %}
     <p class="free-signup">Crée ton profil gratuitement, sans abonnement ni carte bancaire.</p>
     {% if mail_ready %}<p>Tu recevras un lien valable une heure pour confirmer ton adresse et choisir ton mot de passe.</p>
     {% else %}<p class="pre-register"><strong>Préinscriptions ouvertes</strong> Laisse ton adresse pour recevoir ton lien dès l’ouverture. Si l’envoi reste indisponible, ta demande expirera après 48 heures.</p>{% endif %}
@@ -43,15 +51,18 @@
       {% else %}
       <label>Adresse e-mail<input type="email" name="email" placeholder="nom@exemple.fr" required maxlength="254" autocomplete="username" value="{{request.form.get('email','')[:254]}}"></label>
       {% endif %}
-      {% if not join or finish %}
+      {% if invitation %}
+      <label>Code d’invitation<input name="invite" type="text" required autocomplete="one-time-code" maxlength="64" spellcheck="false" autocapitalize="characters" placeholder="Ton code personnel"></label>
+      {% endif %}
+      {% if not join or finish or invitation %}
       <label for="password">Mot de passe</label>
       <div class="password">
-        <input id="password" name="pw" type="password" required minlength="12" maxlength="256" placeholder="12 caractères minimum" autocomplete="{{'new-password' if join else 'current-password'}}">
+        <input id="password" name="pw" type="password" required minlength="7" maxlength="256" placeholder="7 caractères minimum" autocomplete="{{'new-password' if join else 'current-password'}}">
         <button type="button" class="plain" aria-label="Afficher le mot de passe" aria-pressed="false">{{icon(18)}}</button>
       </div>
       {% endif %}
       {% if join %}<label class="switch"><input type="checkbox" name="adult" required> Je certifie avoir au moins 18 ans.</label>{% endif %}
-      <button>{{'Se connecter' if not join else 'Créer mon profil gratuit' if finish else 'Recevoir mon lien' if mail_ready else 'Me préinscrire'}} {{icon(6)}}</button>
+      <button>{{'Activer mon accès admin' if invitation else 'Se connecter' if not join else 'Créer mon profil gratuit' if finish else 'Recevoir mon lien' if mail_ready else 'Me préinscrire'}} {{icon(6)}}</button>
     </form>
     {% endif %}
     <p>{{'Déjà inscrit ?' if join else 'Pas encore de compte ?'}} <a href="{{'/connexion' if join else '/inscription'}}">{{'Se connecter' if join else 'Créer mon profil gratuit'}} {{icon(8)}}</a></p>
