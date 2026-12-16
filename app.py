@@ -241,7 +241,7 @@ def before():
         return
     if request.endpoint == "static":
         return compressed_asset()
-    if request.endpoint in CACHEABLE:
+    if request.endpoint in CACHEABLE or request.path == "/actualites/fil":
         return
     if session.get("uid"):
         g.user = q("""
@@ -407,11 +407,13 @@ def home():
     return page(
         "Accueil", counts=counts, finished=finished, day=now.strftime("%d/%m/%Y"),
         free=free, public_ids={p["id"] for p in free}, pick=pick,
-        kick=int(kick * 1000), now=int(now.timestamp() * 1000), articles=news.get_news(), wall=tickets.gallery(q),
+        kick=int(kick * 1000), now=int(now.timestamp() * 1000), articles=news.digest(news.get_news()),
+        news_checked=news.last_check(), wall=tickets.gallery(q),
     )
 
 
 @app.get("/actualites")
+@app.get("/actualites/fil")
 def actualites():
     sport = request.args.get("sport", "")
     if sport and sport not in sports:
@@ -419,7 +421,16 @@ def actualites():
     articles = news.get_news()
     if sport:
         articles = [a for a in articles if a["sport"] == sport]
-    return page("Actualités", articles=articles, selected_sport=sport)
+    context = dict(articles=articles, selected_sport=sport, news_checked=news.last_check())
+    if request.path.endswith("/fil"):
+        home = request.args.get("accueil") == "1"
+        if home:
+            context["articles"] = news.digest(articles)
+        response = Response(render_template("journal.html", home=home, sports=sports, **context),
+                            mimetype="text/html")
+        response.add_etag()
+        return response.make_conditional(request)
+    return page("Actualités", **context)
 
 
 @app.get("/rubriques")
@@ -727,6 +738,8 @@ def admin_page(view, edit=None, news_error_id=None):
         photos=tickets.collection(q, True) if view == "tickets" else [],
         to_review=q("SELECT count(*) FROM tickets WHERE state='pending'").fetchone()[0],
         news_drafts=news.get_drafts() if view == "news" else [],
+        automatic=news.get_automatic() if view == "news" else [],
+        news_checked=news.last_check() if view == "news" else "",
     )
 
 
@@ -1041,6 +1054,7 @@ def run():
             trusted_proxy=str(ipaddress.ip_address(proxy)), trusted_proxy_count=1,
             trusted_proxy_headers={"x-forwarded-for"},
         )
+    news.start()
     verification.start(app, db)
     serve(
         app, host=os.getenv("BIND_HOST", "0.0.0.0"), port=int(os.getenv("PORT", "3000")),

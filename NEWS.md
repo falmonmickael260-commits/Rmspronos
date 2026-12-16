@@ -1,42 +1,31 @@
-# Veille et publication des actualités
+# Journal sportif automatique
 
-Le journal présente le football, le tennis, le basket et le hockey sur glace. La sélection livrée dans [news_seed.json](news_seed.json) a été vérifiée le 13 décembre 2026. Le détail des contrôles figure dans [SOURCES.md](SOURCES.md).
+Avec `python app.py`, une tâche en arrière-plan démarre avec le serveur et relève les sources toutes les 15 minutes, même sans visite. La dernière vérification ayant joint au moins une source apparaît en heure de Paris. Elle peut réussir sans qu’une nouvelle actualité soit disponible. Le contenu d’un onglet visible est vérifié toutes les deux minutes. Le site conserve le sport sélectionné et évite de remplacer une liste qui contient le lien actif.
 
-## Publier depuis l’administration
+L’accueil montre la dernière actualité de chaque sport. Le journal regroupe jusqu’à 12 entrées par discipline, de la plus récente à la plus ancienne. Les filtres permettent de consulter séparément le football, le tennis, le basket et le hockey sur glace.
 
-1. Ouvrir **Administration → Actualités**. La veille recueille les titres et les liens en arrière-plan. Au premier chargement, revenir sur la page après quelques secondes. Une période sans sujet admissible peut laisser cette liste vide.
-2. Choisir **Vérifier la source**. Lire la publication originale. Contrôler sa langue, sa discipline, son auteur, ses faits et sa date initiale. En cas d’ambiguïté, de doublon éditorial ou de lien inaccessible, choisir **Écarter**.
-3. Relever le jour de publication en heure de Paris. La date de détection par GDELT peut différer de la date de parution. Le champ reste donc vide pour cette source.
-4. Reformuler fidèlement le titre en français (10 à 150 caractères) et rédiger un résumé original (40 à 400 caractères). Vérifier les noms, les scores et les dates avant de choisir **Publier l’article**. L’affichage change dès la prochaine consultation.
+## Sources et tri
 
-Le site associe les illustrations locales à la discipline. Il ne récupère ni photos, ni descriptifs, ni texte intégral des éditeurs dans sa base. La détection par mots-clés sert au tri. Seule la relecture permet de confirmer les faits, la langue et le classement. Les sources web ne sont jamais publiées sans décision d’un administrateur.
+- Les liens de presse proviennent du [flux RSS de GDELT](https://data.gdeltproject.org/gdeltv3/gal/feed.rss). Le serveur utilise une liste de domaines, des indices linguistiques et la discipline détectée. Un sujet récent, daté, classé sans ambiguïté et conforme aux filtres est affiché avec son titre et un lien direct vers le média. La mention « Repéré le » indique la date du flux, qui peut différer de la première publication. Les descriptifs et les images du média ne sont pas repris. Les titres en attente de relecture restent privés.
+- Les brèves de résultats sont générées en français à partir des scores marqués comme terminés dans les tableaux publics ESPN. Les compétitions suivies sont la Ligue 1, la Premier League, la Ligue des champions, la NBA, la NHL et les simples des circuits ATP et WTA. La date est celle du début du match en heure de Paris. Chaque collecte retient jusqu’à trois pages récentes par compétition, avec un résultat par page. En tennis, un même lien peut donc correspondre au dernier match terminé du tournoi. Une correction peut mettre à jour une brève automatique. Le site ne modifie aucun pronostic, résultat de pari ou mouvement de bankroll.
+- Les articles publiés par l’équipe et [la sélection locale](news_seed.json) restent disponibles. Les illustrations sont celles du site. Les doublons sont filtrés par adresse et par titre normalisé.
 
-## Collecte et droits
+La couverture dépend des sources. Le point d’accès ESPN est public, sans garantie de stabilité. La [documentation de GDELT](https://blog.gdeltproject.org/announcing-the-gdelt-article-list-rss-feed/) décrit une fenêtre glissante de quinze minutes. Conserver les liens et crédits. Les [conditions de GDELT](https://www.gdeltproject.org/about.html#termsofuse) ne s’étendent pas aux contenus des éditeurs. Vérifier les droits de diffusion commerciale auprès des fournisseurs avant une exploitation payante.
 
-Le flux actif est [GDELT Article List](https://data.gdeltproject.org/gdeltv3/gal/feed.rss). Sa [documentation](https://blog.gdeltproject.org/announcing-the-gdelt-article-list-rss-feed/) décrit une fenêtre glissante de quinze minutes. Les [conditions de The GDELT Project](https://www.gdeltproject.org/about.html#termsofuse) autorisent notamment l’usage commercial des données du projet avec attribution et lien. Conserver le crédit vers [The GDELT Project](https://www.gdeltproject.org/) dans le journal et l’administration. Ces conditions ne confèrent aucun droit sur les textes et images des journaux cités.
+## Administration
 
-Le serveur interroge le flux de GDELT, sans parcourir les pages des éditeurs. Une liste de domaines francophones ou de rubriques en français, des indices linguistiques et la détection des sports limitent les propositions. La couverture dépend des publications indexées pendant la fenêtre de collecte.
+Dans **Administration → Actualités**, les éléments visibles sont regroupés sous **En ligne automatiquement**. Ouvrir un élément pour vérifier sa source, le retirer ou publier une version rédigée par l’équipe. Les autres sujets sont regroupés dans **À vérifier avant publication**. Pour un article rédigé, contrôler la date initiale à la source, saisir un titre de 10 à 150 caractères et un résumé original de 40 à 400 caractères en français.
 
-Aucun flux direct de presse n’est activé par défaut. Pour en ajouter, vérifier les droits de veille, de stockage et d’utilisation commerciale auprès de l’éditeur. Voir par exemple les [conditions de franceinfo](https://www.franceinfo.fr/cgu.html). Définir ensuite `NEWS_FEEDS` avec le chemin absolu d’un fichier JSON privé, hors du dossier statique et du dépôt. Il contient un tableau de dix objets au maximum. Chaque objet associe `url` à l’adresse HTTPS du flux autorisé et `authorized` au booléen `true`. Le serveur n’accepte que les domaines de `OUTLETS` dans [news.py](news.py), un flux RSS 2.0 UTF-8 déclarant le français et des liens issus du même domaine. Les redirections sont refusées. Éviter les secrets dans les URL.
+Le retrait est pris en compte à la prochaine lecture. Un refus est mémorisé pendant 60 jours à compter du repérage. Les propositions non traitées expirent après 7 jours et les brèves automatiques après 14 jours. Les articles de la rédaction restent en base. Une indisponibilité ponctuelle des sources laisse le journal consultable.
 
-## Exploitation
+## Configuration
 
 | Variable | Comportement |
 | --- | --- |
-| `NEWS_DB` | Base SQLite distincte des comptes. Par défaut, `news.db` dans le même dossier que `DATABASE`. Prévoir un volume persistant privé avec droit d’écriture et sauvegardes. |
-| `NEWS_AUTO` | Par défaut, la première consultation de l’accueil, du journal ou de la veille démarre une collecte en arrière-plan, au plus une fois par quart d’heure. La valeur `0` coupe ce lancement automatique. |
-| `NEWS_FEEDS` | Chemin facultatif de la configuration des flux supplémentaires autorisés. |
+| `NEWS_DB` | Base SQLite distincte des comptes, par défaut `news.db` à côté de `DATABASE`. Prévoir un volume persistant privé avec droit d’écriture et sauvegardes. |
+| `NEWS_AUTO` | La valeur `0` coupe la collecte en arrière-plan. Un serveur WSGI qui importe le module sans appeler `run()` peut démarrer `news.start()` ou utiliser la collecte à la première visite. |
+| `NEWS_FEEDS` | Chemin facultatif d’un fichier JSON privé pour les flux supplémentaires autorisés. |
 
-Pour une veille régulière même sans visites, définir `NEWS_AUTO=0` sur le serveur et exécuter `python3 news.py` toutes les quinze minutes depuis le répertoire du projet, avec les mêmes variables et le même compte système. Cette commande respecte le délai entre deux collectes, partagé entre processus. Si aucun flux ne répond, la commande signale l’échec et les publications restent intactes.
+Pour ajouter des flux dont les droits de diffusion ont été vérifiés, fournir un tableau de dix objets au maximum. Chaque objet associe `url` à une adresse HTTPS et `authorized` au booléen `true`. Les domaines sont limités à la liste de [news.py](news.py). Les flux RSS 2.0 doivent être en UTF-8 et déclarer le français. Les liens doivent appartenir au même domaine. Aucune redirection HTTP n’est suivie.
 
-Les propositions sont dédoublonnées par lien et titre normalisé. Les 40 plus récentes sont visibles dans l’administration. Les propositions non traitées expirent après sept jours. Le filtre des refus conserve la clé de dédoublonnage pendant soixante jours après la détection. Les articles publiés restent en base. Le journal réunit les dernières publications validées et la sélection locale, par jour décroissant, avec douze entrées maximum par discipline. En cas d’indisponibilité de la base, seule la sélection locale reste visible.
-
-## Vérification
-
-Depuis le dossier du projet, lancer les tests isolés sans réseau.
-
-```sh
-python3 -m unittest discover -s tests -p test_news.py -v
-```
-
-Le contrôle réel du 13 décembre 2026 a fourni deux propositions de Ligue 1. Elles sont restées dans une base de test séparée. Le volume de résultats varie selon le moment de consultation.
+La commande `python news.py` exécute une collecte ponctuelle et respecte le même délai SQLite. Les tests isolés se lancent avec `python -m unittest discover -s tests -v`.

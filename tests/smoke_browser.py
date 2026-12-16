@@ -40,7 +40,7 @@ PARIS = ZoneInfo("Europe/Paris")
 def temporary_site():
     with tempfile.TemporaryDirectory() as folder, chdir(folder):
         target = Path(folder).resolve()
-        for name in ("app.py", "news.py", "tickets.py", "verification.py"):
+        for name in ("app.py", "news.py", "tickets.py", "verification.py", "sports_results.py"):
             shutil.copyfile(ROOT / name, target / name)
         # Réserver deux vraies brèves à la simulation locale du flux RSS.
         articles = json.loads((ROOT / "news_seed.json").read_text(encoding="utf-8"))
@@ -99,7 +99,7 @@ def moderate(app, admin, guest, articles):
         for a in (keep, keep, reject)
     )
     feed = f"<rss><channel>{items}</channel></rss>".encode()
-    with patch.object(app.news, "_download", return_value=feed):
+    with patch.object(app.news, "_download", return_value=feed), patch.dict(app.news.sports_results.LEAGUES, clear=True):
         count = app.news.refresh()
     assert count == 2, "Un doublon du flux RSS doit être ignoré."
     guest.goto("/actualites")

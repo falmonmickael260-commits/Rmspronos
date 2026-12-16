@@ -199,6 +199,22 @@ class ApplicationTests(unittest.TestCase):
                     self.assertEqual(item["url"] in html, item["sport"] == sport)
         self.assertEqual(self.guest.get("/actualites?sport=Autre").status_code, 404)
 
+    def test_public_news_fragment(self):
+        for suffix in ("", "?accueil=1", "?sport=Basket"):
+            path="/actualites/fil" + suffix
+            res=self.guest.get(path)
+            self.assertEqual(res.status_code,200)
+            self.assertIn("data-news-list",res.text)
+            self.assertNotIn('name="token"',res.text)
+            self.assertNotIn("Set-Cookie",res.headers)
+            self.assertEqual(self.guest.get(path,headers={"If-None-Match":res.headers["ETag"]}).status_code,304)
+            if "accueil" in suffix:
+                self.assertEqual(res.text.count('class="story '),4)
+                for sport in self.site.sports:
+                    self.assertEqual(res.text.count(f"<b>{sport}</b>"),1)
+            if "Basket" in suffix:
+                self.assertNotIn("<b>Foot</b>",res.text)
+
     def test_moderation(self):
         path = "/admin/actualites/7"
         self.assertEqual(self.post(self.member, path, action="reject").status_code, 403)

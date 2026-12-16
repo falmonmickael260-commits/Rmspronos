@@ -4,6 +4,9 @@ import json
 import os
 import tempfile
 import threading
+import time
+from datetime import datetime, timezone
+from email.utils import formatdate
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -15,7 +18,7 @@ import news
 def rss(*items, language="fr"):
     body = "".join(
         f"<item><title>{escape(title)}</title><link>{escape(url)}</link>"
-        "<pubDate>Sat, 12 Dec 2026 23:30:00 +0000</pubDate>"
+        "<pubDate>Sat, 12 Dec 2020 23:30:00 +0000</pubDate>"
         "<description>Ce texte tiers ne doit jamais être repris.</description></item>"
         for title, url in items
     )
@@ -29,6 +32,7 @@ class NewsTest(unittest.TestCase):
         self.root = Path(temp.name)
         self.cache = self.root / "news.db"
         self.enterContext(patch.dict(os.environ, NEWS_AUTO="0", NEWS_DB=str(self.cache), NEWS_FEEDS=""))
+        self.enterContext(patch.dict(news.sports_results.LEAGUES, clear=True))
         self.articles = json.loads(news.SEED.read_text("utf-8"))
         self.first = self.articles[0]
         self.sample = (self.first["title"], self.first["url"])
@@ -36,6 +40,64 @@ class NewsTest(unittest.TestCase):
         self.seed.write_text("[]", encoding="utf-8")
         self.enterContext(patch.object(news, "SEED", self.seed))
         self.download = self.enterContext(patch.object(news, "_download", return_value=rss(self.sample)))
+
+    def test_current_headlines_auto_publish_and_can_be_removed(self):
+        title = "Le tennis français prépare le prochain tournoi"
+        link = "https://www.fft.fr/actualites/tournoi"
+        self.download.return_value = rss((title,link),(title,link),
+            ("Le tennis et les bonus des bookmakers", link+"-pub")).replace(
+            b"Sat, 12 Dec 2020 23:30:00 +0000", formatdate(time.time()-60,usegmt=True).encode())
+        self.assertEqual(news.refresh(), 2)
+        item, = news.get_automatic()
+        self.assertEqual(item["title"],title)
+        self.assertEqual(item["kind"],"wire")
+        self.assertEqual(item["summary"],"")
+        self.assertTrue(news.last_check())
+        self.assertEqual(len(news.get_drafts()),1)
+        news.reject(item["id"])
+        with patch.object(news, "INTERVAL", 0):
+            self.assertEqual(news.refresh(), 0)
+        self.assertEqual(news.get_news(), [])
+
+    def test_results_update_with_corrections_and_survive_outages(self):
+        news.sports_results.LEAGUES["basketball/nba"] = ("Basket","NBA")
+        game = dict(date=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    status={"type":dict(completed=False,name="STATUS_FINAL")},
+                    competitors=[dict(homeAway="home",score="100",team=dict(displayName="Boston"),winner=True),
+                                 dict(homeAway="away",score="95",team=dict(displayName="Denver"),winner=False)])
+        event = dict(links=[dict(href="https://www.espn.com/nba/game/_/gameId/123")],competitions=[game])
+        self.download.side_effect = lambda url: rss() if url==news.GAL else json.dumps(dict(events=[event])).encode()
+        with patch.object(news,"INTERVAL",0):
+            self.assertEqual(news.refresh(),0)
+            game["status"]["type"]["completed"] = True
+            self.assertEqual(news.refresh(),1)
+            item, = news.get_news()
+            self.assertEqual(item["kind"],"result")
+            self.assertIn("100–95",item["title"])
+            game["competitors"][0]["score"] = "102"
+            self.assertEqual(news.refresh(),1)
+            revised, = news.get_automatic()
+            self.assertEqual(revised["id"],item["id"])
+            self.assertIn("102–95",revised["title"])
+            self.assertEqual(news.refresh(),0)
+            self.download.side_effect = TimeoutError
+            with self.assertLogs("news"), self.assertRaises(OSError):
+                news.refresh()
+            self.assertEqual(news.get_news(),[revised])
+            news.reject(revised["id"])
+            self.download.side_effect = lambda url: rss() if url==news.GAL else json.dumps(dict(events=[event])).encode()
+            self.assertEqual(news.refresh(),0)
+            self.assertFalse(news.get_news())
+
+    def test_worker_starts_without_visits_and_stops_when_disabled(self):
+        with patch.object(news,"_worker",None), patch("news.threading.Thread") as task:
+            news.start()
+            task.assert_not_called()
+            with patch.dict(os.environ, NEWS_AUTO="1"):
+                news.start()
+                news.start()
+                task.return_value.start.assert_called_once()
+                self.assertIs(task.call_args.kwargs["target"],news._loop)
 
     def test_seed_integrity_and_offline_fallback(self):
         self.seed.write_text(json.dumps(self.articles + self.articles + [None]), encoding="utf-8")
@@ -117,7 +179,7 @@ class NewsTest(unittest.TestCase):
         article = next(a for a in self.articles if a["source"] == "FFT")
         valid = (article["title"], article["url"])
         row, = news._parse(rss(valid, self.sample), feed)
-        self.assertEqual(row[2], "2026-12-13")
+        self.assertEqual(row[2], "2020-12-13")
         with self.assertRaises(ValueError):
             list(news._parse(rss(valid, language="en"), feed))
         with self.assertRaises(ValueError):

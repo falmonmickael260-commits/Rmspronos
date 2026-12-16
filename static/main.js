@@ -120,3 +120,37 @@ if (carousel && window.IntersectionObserver) {
  },{threshold:.55});
  carousel.querySelectorAll('.slide').forEach(s=>observer.observe(s));
 }
+
+// Les onglets en arrière-plan ne téléchargent pas le journal.
+const journal = document.querySelector('#actualites[data-feed]');
+if (journal) {
+ let last = Date.now(), busy = false;
+ const list = journal.querySelector('[data-news-list]');
+ let previous = list.innerHTML, etag = '';
+ async function updateJournal() {
+  if (busy || document.hidden || Date.now()-last < 60000 || list.contains(document.activeElement)) return;
+  busy = true;
+  try {
+   const response = await fetch(journal.dataset.feed, {
+    credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(12000),
+    headers: etag ? {'If-None-Match': etag} : {}
+   });
+   if (response.status === 304) { last = Date.now(); return; }
+   if (!response.ok) return;
+   const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+   const next = page.querySelector('[data-news-list]');
+   if (!next || list.contains(document.activeElement)) return;
+   journal.querySelector('[data-status]').textContent = page.querySelector('[data-status]').textContent.trim();
+   if (next.innerHTML !== previous) {
+    previous = next.innerHTML;
+    list.replaceChildren(...next.childNodes);
+    window.ScrollTrigger?.refresh();
+   }
+   etag = response.headers.get('ETag');
+   last = Date.now();
+  } catch { /* Conserver les actualités affichées en cas de coupure. */ }
+  finally { busy = false; }
+ }
+ setInterval(updateJournal, 120000);
+ document.addEventListener('visibilitychange', updateJournal);
+}

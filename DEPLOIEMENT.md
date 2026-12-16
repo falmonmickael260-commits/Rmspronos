@@ -70,7 +70,7 @@ Ajouter une limitation des requêtes en amont et rejeter tout autre nom d’hôt
 
 ## Exploitation
 
-- La veille récupère des sujets. La rédaction valide le titre, la date et le résumé avant publication dans **Administration → Actualités**. Une indisponibilité du flux ne doit pas conduire à supprimer `news.db`. Le lot livré dans `news_seed.json` sert également de repli.
+- Le journal relève les sources toutes les 15 minutes. La rédaction peut retirer ou enrichir les brèves automatiques dans **Administration → Actualités**. Voir [le fonctionnement du journal](NEWS.md). Une indisponibilité du flux ne doit pas conduire à supprimer `news.db`. Le lot livré dans `news_seed.json` sert également de repli.
 - Conserver les sauvegardes chiffrées, les clés, les bases et les fichiers de configuration hors du dépôt. Surveiller les erreurs applicatives, le stockage et les mises à jour des dépendances.
 - Avant ouverture commerciale, compléter les mentions légales, la politique de confidentialité et les conditions de vente. Évaluer les obligations liées aux jeux d’argent dans les pays visés. L’âge reste déclaré par l’utilisateur. Le site ne prélève aucun paiement et ne place aucun pari. La récupération par e-mail et l’authentification multifacteur restent à intégrer ou à assurer par un service adapté.
 

@@ -22,6 +22,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
 
+import sports_results
+
 LOG = logging.getLogger(__name__)
 PARIS = ZoneInfo("Europe/Paris")
 SEED = Path(__file__).with_name("news_seed.json")
@@ -32,6 +34,7 @@ MAX_BYTES = 5 * 1024 * 1024
 # Seuls ces domaines exacts (avec ou sans www) sont admis. Le nom de la
 # source est choisi localement, jamais fourni par le XML d'un tiers.
 OUTLETS = {
+    "espn.com": "ESPN", "footmercato.net": "Foot Mercato",
     "lequipe.fr": "L’Équipe", "rmcsport.bfmtv.com": "RMC Sport",
     "eurosport.fr": "Eurosport", "franceinfo.fr": "franceinfo",
     "radiofrance.fr": "Radio France", "francsjeux.com": "Francs Jeux",
@@ -48,7 +51,7 @@ OUTLETS = {
 }
 FRENCH_PATH = {"nhl.com", "rolandgarros.com", "tennismajors.com"}
 SPECIALISTS = {
-    "fff.fr": "Foot", "foot-national.com": "Foot", "sofoot.com": "Foot",
+    "footmercato.net": "Foot", "fff.fr": "Foot", "foot-national.com": "Foot", "sofoot.com": "Foot",
     "fft.fr": "Tennis", "rolandgarros.com": "Tennis", "tennismajors.com": "Tennis",
     "ffbb.com": "Basket", "lnb.fr": "Basket", "basketusa.com": "Basket",
     "basketeurope.com": "Basket", "nhl.com": "Hockey", "hockeyfrance.com": "Hockey",
@@ -175,7 +178,8 @@ def _cached(state):
                 return [dict(row) for row in db.execute(
                     "SELECT * FROM news WHERE state='draft' ORDER BY found DESC,id LIMIT 40")]
             return [dict(row) for sport in SPORTS for row in db.execute(
-                "SELECT * FROM news WHERE state='public' AND sport=? ORDER BY date DESC,id DESC LIMIT 12",
+                """SELECT * FROM news WHERE state IN ('public','wire','result') AND sport=?
+                   ORDER BY date DESC,found DESC,id DESC LIMIT 12""",
                 (sport,))]
     except (OSError, ValueError, sqlite3.Error):
         LOG.warning("Cache des actualités indisponible.")
@@ -200,9 +204,12 @@ def get_news():
     """Articles publics par date décroissante. La veille ne bloque jamais la lecture."""
     _schedule()
     articles = []
-    for row in _cached("public"):
+    for row in sorted(_cached("public"), key=lambda r: r["found"] or 0, reverse=True):
         try:
-            articles.append(_checked(row))
+            item = _checked(row, draft=row["state"] == "wire")
+            if row["state"] != "public":
+                item.update(kind=row["state"], id=row["id"])
+            articles.append(item)
         except (KeyError, TypeError, ValueError):
             continue
     seen_urls, seen_titles, counts = set(), set(), Counter()
@@ -216,6 +223,31 @@ def get_news():
         seen_titles.add(title)
         counts[sport] += 1
     return result
+
+
+def digest(articles):
+    """L’accueil réserve une place à la dernière nouvelle de chaque sport."""
+    first = {}
+    for article in articles:
+        first.setdefault(article["sport"], article)
+    return list(first.values())
+
+
+def get_automatic():
+    return [item for item in get_news() if item.get("kind")]
+
+
+def last_check():
+    try:
+        path = _path()
+        if path.is_file():
+            with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=0.1)) as db:
+                row = db.execute("SELECT stamp FROM poll WHERE id=2").fetchone()
+                if row:
+                    return datetime.fromtimestamp(row[0], PARIS).strftime("%d/%m à %Hh%M")
+    except (OSError, sqlite3.Error, ValueError, OverflowError):
+        pass
+    return ""
 
 
 def get_drafts():
@@ -235,16 +267,16 @@ def _decide(draft_id, article):
         raise ValueError("Sujet inconnu.")
     try:
         with _writer() as db:
-            row = db.execute("SELECT * FROM news WHERE id=? AND state='draft'", (draft_id,)).fetchone()
+            row = db.execute("SELECT * FROM news WHERE id=? AND state IN ('draft','wire','result')", (draft_id,)).fetchone()
             if not row:
                 raise ValueError("Ce sujet a déjà été traité ou a expiré.")
             if article is None:
-                db.execute("UPDATE news SET state='rejected',title='' WHERE id=?", (draft_id,))
+                db.execute("UPDATE news SET state='rejected',title='',summary='' WHERE id=?", (draft_id,))
                 return
             title, summary, date = article
             host, url = _link(row["url"])
             text = " ".join((row["title"], title, summary))
-            if _sport(host, urlsplit(url).path, text) != row["sport"]:
+            if _sport(host, urlsplit(url).path, text, row["sport"]) != row["sport"]:
                 raise ValueError("Le sujet doit concerner uniquement le sport indiqué.")
             if len(FRENCH.findall(_words(summary))) < 2:
                 raise ValueError("Rédige un résumé en français.")
@@ -312,7 +344,7 @@ def _feeds():
                 LOG.warning("Adresse de flux refusée.")
 
 
-def _parse(payload, feed):
+def _parse(payload, feed, *, stamps=False):
     xml = payload.decode("utf-8-sig")
     if "\0" in xml or "<!DOCTYPE" in xml or "<!ENTITY" in xml:
         raise ValueError
@@ -327,6 +359,8 @@ def _parse(payload, feed):
             host, url = _link(item.findtext("link", "").strip())
             if publisher and host != publisher:
                 continue
+            if host == "espn.com":
+                continue
             title = _plain(item.findtext("title"), 5, 280)
             if not FRENCH.search(_words(title)):
                 continue
@@ -335,62 +369,150 @@ def _parse(payload, feed):
                 continue
             # GAL peut indiquer sa première observation, jamais une preuve de parution.
             date = ""
-            if publisher and item.findtext("pubDate"):
+            observed = 0
+            if (publisher or stamps) and item.findtext("pubDate"):
                 stamp = parsedate_to_datetime(item.findtext("pubDate"))
                 if stamp.tzinfo:
-                    date = _date(stamp.astimezone(PARIS).date().isoformat())
-            yield (sport, title, date, OUTLETS[host], url, _words(title))
+                    observed = int(stamp.timestamp())
+                    if publisher:
+                        date = _date(stamp.astimezone(PARIS).date().isoformat())
+            entry = (sport, title, date, OUTLETS[host], url, _words(title))
+            yield (*entry, observed) if stamps else entry
         except (ValueError, TypeError, OverflowError):
             continue
+
+
+def _eligible(title, url, observed, now):
+    if not 0 <= now - observed < 48 * 3600 or not 15 <= len(title) <= 165:
+        return False
+    host, _ = _link(url)
+    words = _words(unquote(urlsplit(url).path) + " " + title)
+    if re.search(r"\b(cotes?|bonus|casino|bookmaker|pariez|gagnez|betting|sponsorise|partenaire|publi reportage|"
+                 r"shopping|chaussures?|sneakers?|mode|billetterie|quiz|code reduction|en direct|live)\b", words):
+        return False
+    return host in SPECIALISTS or bool(re.search(
+        r"\b(football|foot|soccer|ligue [12]|psg|tennis|atp|wta|basket ?ball|w?nba|euroleague|"
+        r"nhl|lnh|hockey sur glace|ligue magnus|sports? (?:basket|hockey))\b", words))
+
+
+def _collect_press(feed, now, seen, titles):
+    rows = []
+    for sport, title, date, source, url, key, observed in _parse(_download(feed), feed, stamps=True):
+        if url in seen or key in titles:
+            continue
+        automatic = _eligible(title, url, observed, now)
+        if automatic:
+            date = datetime.fromtimestamp(observed, PARIS).date().isoformat()
+        rows.append((sport, title, date, source, url, key, observed if automatic else now,
+                     "wire" if automatic else "draft"))
+    if not rows:
+        return 0
+    with _writer() as db:
+        return db.executemany("""
+            INSERT OR IGNORE INTO news(sport,title,date,source,url,fingerprint,found,state)
+            VALUES (?,?,?,?,?,?,?,?)
+        """, rows).rowcount
+
+
+def _collect_scores(key, now, seen, titles):
+    data = _download(sports_results.API + key + "/scoreboard")
+    rows = []
+    for row in sports_results.parse(data, key, now):
+        try:
+            item = _checked(row)
+        except (ValueError, KeyError, TypeError):
+            continue
+        if item["url"] in seen or _words(item["title"]) in titles:
+            continue
+        # URL stable, même si le fournisseur corrige le score.
+        rows.append((item["sport"], item["title"], item["summary"], item["date"],
+                     item["source"], item["url"], "score:" + item["url"], row["found"]))
+    if not rows:
+        return 0
+    with _writer() as db:
+        return db.executemany("""
+            INSERT INTO news(sport,title,summary,date,source,url,fingerprint,found,state)
+            VALUES (?,?,?,?,?,?,?,?,'result')
+            ON CONFLICT(url) DO UPDATE SET title=excluded.title,summary=excluded.summary,
+                date=excluded.date,found=excluded.found
+            WHERE news.state='result' AND excluded.found>=news.found AND
+                (news.title!=excluded.title OR news.summary!=excluded.summary OR news.found!=excluded.found)
+        """, rows).rowcount
 
 
 def refresh():
     """Un sondage maximum par quart d’heure, même avec plusieurs processus."""
     now = int(time.time())
     with _writer() as db:
-        last = db.execute("SELECT stamp FROM poll WHERE id=1").fetchone()
+        last = db.execute("SELECT stamp FROM poll WHERE id=3").fetchone()
         if last and 0 <= now - last["stamp"] < INTERVAL:
             return 0
-        db.execute("INSERT OR REPLACE INTO poll VALUES (1,?)", (now,))
-        db.execute("DELETE FROM news WHERE (state='draft' AND found<?) OR (state='rejected' AND found<?)",
-                   (now - 7 * 86400, now - 60 * 86400))
+        db.execute("INSERT OR REPLACE INTO poll VALUES (3,?)", (now,))
+        db.execute("""DELETE FROM news WHERE (state='draft' AND found<?)
+            OR (state='rejected' AND found<?) OR (state IN ('wire','result') AND found<?)""",
+            (now - 7 * 86400, now - 60 * 86400, now - 14 * 86400))
     seeds = _seed()
     seen = {a["url"] for a in seeds}
     titles = {_words(a["title"]) for a in seeds}
     success = count = 0
-    for feed in dict.fromkeys(_feeds()):
+    sources = [(_collect_press, url) for url in dict.fromkeys(_feeds())]
+    sources += [(_collect_scores, key) for key in sports_results.LEAGUES]
+    for collect, key in sources:
         try:
-            rows = [(*entry, now) for entry in _parse(_download(feed), feed)
-                    if entry[4] not in seen and entry[5] not in titles]
+            count += collect(key, now, seen, titles)
             success += 1
-        except (OSError, HTTPException, ValueError, EOFError, zlib.error, ElementTree.ParseError) as exc:
-            LOG.warning("Flux %s indisponible (%s).", urlsplit(feed).hostname, type(exc).__name__)
-            continue
-        if rows:
-            with _writer() as db:
-                count += db.executemany("""
-                    INSERT OR IGNORE INTO news(sport,title,date,source,url,fingerprint,found,state)
-                    VALUES (?,?,?,?,?,?,?,'draft')
-                """, rows).rowcount
+        except (OSError, HTTPException, ValueError, EOFError, zlib.error, ElementTree.ParseError,
+                TypeError, KeyError, OverflowError, sqlite3.Error) as exc:
+            LOG.warning("Flux %s indisponible (%s).", urlsplit(key).hostname or key, type(exc).__name__)
     if not success:
-        raise OSError("Aucun flux accessible. Les publications vérifiées sont conservées.")
+        raise OSError("Aucun flux accessible. Les publications sont conservées.")
+    with _writer() as db:
+        db.execute("INSERT OR REPLACE INTO poll VALUES (2,?)", (int(time.time()),))
+    LOG.info("Actualités : %d sources disponibles sur %d, %d changements.", success, len(sources), count)
     return count
 
 
 _lock = threading.Lock()
 _next = 0
+_worker = None
 
 
 def _background():
     try:
         refresh()
-    except (sqlite3.Error, OSError):
-        LOG.warning("Veille interrompue. Les publications restent disponibles.")
+    except Exception:
+        LOG.exception("Veille interrompue. Les publications restent disponibles.")
+
+
+def _loop():
+    while True:
+        _background()
+        # Après redémarrage, respecter la prochaine échéance de la base persistante.
+        delay = INTERVAL
+        try:
+            with closing(sqlite3.connect(_path(), timeout=1)) as db:
+                row = db.execute("SELECT stamp FROM poll WHERE id=3").fetchone()
+                if row:
+                    delay = min(INTERVAL, max(5, row[0] + INTERVAL - time.time() + 1))
+        except (OSError, sqlite3.Error):
+            pass
+        time.sleep(delay)
+
+
+def start():
+    global _worker
+    if os.getenv("NEWS_AUTO") == "0":
+        return
+    with _lock:
+        if _worker is None or not _worker.is_alive():
+            _worker = threading.Thread(target=_loop, name="journal-sportif", daemon=True)
+            _worker.start()
 
 
 def _schedule():
+    """Repli pour un serveur WSGI qui importe app sans lancer run()."""
     global _next
-    if os.getenv("NEWS_AUTO") == "0":
+    if os.getenv("NEWS_AUTO") == "0" or (_worker and _worker.is_alive()):
         return
     with _lock:
         now = time.monotonic()
@@ -406,6 +528,6 @@ def _schedule():
 if __name__ == "__main__":
     os.umask(0o077)
     try:
-        print(f"Nouveaux sujets à vérifier : {refresh()}")
+        print(f"Actualités ajoutées ou mises à jour : {refresh()}")
     except (sqlite3.Error, OSError) as exc:
         raise SystemExit("Veille indisponible. Vérifier les flux et le stockage.") from exc

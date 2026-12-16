@@ -1,3 +1,4 @@
+{% from 'graphics.html' import icon,sport_filters %}
 {% macro date_fr(date) -%}
 <time datetime="{{date}}">{{date[8:]|int}} {{['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'][date[5:7]|int-1]}} {{date[:4]}}</time>
 {%- endmacro %}
@@ -10,15 +11,15 @@
     <a href="{{item.url}}" target="_blank" rel="noopener noreferrer">
       <div class="photo" data-mask><img src="{{asset(thumb)}}" alt="" loading="{{'eager' if not home and mode=='feature' else 'lazy'}}" width="832" height="466"></div>
       <div class="storytext">
-        <div class="byline"><b>{{item.sport}}</b>{{date_fr(item.date)}}</div>
+        <div class="byline"><b>{{item.sport}}</b>{% if item.kind %}<span class="news-kind">{{'Résultat' if item.kind=='result' else 'Repéré le'}}</span>{% endif %}{{date_fr(item.date)}}</div>
         <h3>{{item.title}}</h3>
-        {% if not home or mode=='feature' %}<p>{{item.summary}}</p>{% endif %}
+        {% if item.summary and (not home or mode=='feature') %}<p>{{item.summary}}</p>{% endif %}
         <span class="source">{{item.source}} {{icon(8)}}<span class="sr"> (article original, nouvel onglet)</span></span>
       </div>
     </a>
   </article>
 {% endmacro %}
-<section class="journal {{'digest' if home}}" id="actualites">
+<section class="journal {{'digest' if home}}" id="actualites" data-feed="/actualites/fil?{{'accueil=1' if home else 'sport='~selected_sport}}">
   <div class="wrap content">
   {% if home %}
     <div class="heading">
@@ -31,6 +32,10 @@
       {{sport_filters(sports,selected_sport,'/actualites')}}
     </div>
   {% endif %}
+  <div class="news-status" data-status>
+    {% if news_checked %}<span>Dernier relevé le {{news_checked}} · Paris</span>{% else %}<span>Le fil de la rédaction</span>{% endif %}
+  </div>
+  <div data-news-list>
   {% if articles %}
     <div class="spread">
       {{story(articles[0],'feature')}}
@@ -43,6 +48,7 @@
     </div>
     {% endif %}
   {% else %}<p>Aucun article vérifié à afficher pour le moment.</p>{% endif %}
-  <p class="credits">Illustrations originales générées par IA · Veille via <a href="https://www.gdeltproject.org/" rel="noopener">The GDELT Project</a></p>
+  </div>
+  <p class="credits">Illustrations générées par IA · Résultats via ESPN · Titres repérés via <a href="https://www.gdeltproject.org/" rel="noopener">The GDELT Project</a></p>
   </div>
 </section>

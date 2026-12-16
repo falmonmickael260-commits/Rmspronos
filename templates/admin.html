@@ -1,5 +1,5 @@
 <div class="studio">
-<div class="desk"><div><small>RmsPronos · Administration</small><h1>{{'Modifier le prono' if edit else {'dashboard':'Tableau de bord','members':'Abonnés','tickets':'Mur des gagnants','news':'Veille sportive','posts':'Publications','write':'Nouveau pronostic'}.get(view,'Tableau de bord')}}<em>.</em></h1></div>
+<div class="desk"><div><small>RmsPronos · Administration</small><h1>{{'Modifier le prono' if edit else {'dashboard':'Tableau de bord','members':'Abonnés','tickets':'Mur des gagnants','news':'Actualités sportives','posts':'Publications','write':'Nouveau pronostic'}.get(view,'Tableau de bord')}}<em>.</em></h1></div>
 {% if view!='write' %}<a class=btn href="/admin?view=write">{{icon(16)}} Nouveau prono</a>{% endif %}</div>
 <div class=tabs>{% for key,name in [('dashboard','Vue d’ensemble'),('posts','Publications'),('members','Abonnés'),('news','Actualités'),('tickets','Tickets')] %}<a href="/admin?view={{key}}" class="{{'selected' if view==key}}">{{name}}{% if key=='tickets' and to_review %} ({{to_review}}){% elif key=='members' and pending %} ({{pending}}){% endif %}</a>{% endfor %}</div>
 {% if view=='write' %}
@@ -40,20 +40,25 @@
 <p class="ticket-intro">Vérifie les tickets des membres avant publication. Les photos mises à la une passent en premier parmi les 24 tickets affichés.</p>
 {{library(photos,true)}}
 {% elif view=='news' %}
-<p>Veille via <a href="https://www.gdeltproject.org/" rel="noopener">The GDELT Project</a>. Avant publication, vérifie le sport, les faits et la date sur le site d’origine. Rédige un titre et un résumé en français avec tes propres mots.</p>
-{% for item in news_drafts %}
+<p>Les titres de presse et les résultats des matchs terminés sont relevés toutes les 15 minutes. {% if news_checked %}Dernier relevé le {{news_checked}} (heure de Paris).{% endif %}</p>
+<p>Sources · <a href="https://www.gdeltproject.org/" rel="noopener">The GDELT Project</a> et ESPN. Tu peux retirer une brève du site ou la remplacer par ton propre article.</p>
+{% for group, items in [('En ligne automatiquement',automatic),('À vérifier avant publication',news_drafts)] %}
+<h2 class="news-group">{{group}} <em>{{items|length}}</em></h2>
+{% for item in items %}
 <details class="review" {{'open' if news_error_id==item.id}}>
   <summary><span class="meta">{{item.sport}} · {{item.source}}</span> {{item.title}}</summary>
   <a class="textlink" href="{{item.url}}" target="_blank" rel="noopener noreferrer">Vérifier la source {{icon(8)}}</a>
   <form method="post" action="/admin/actualites/{{item.id}}">{{csrf()}}
     {% set form = request.form if news_error_id==item.id else {} %}
-    <label>Date à la source<input type="date" name="date" required value="{{form.get('date',item.date)}}"></label>
-    <label>Titre reformulé<input name="title" minlength="10" maxlength="150" required value="{{form.get('title','')}}"></label>
-    <label>Résumé original · 40 à 400 caractères<textarea name="summary" minlength="40" maxlength="400" required>{{form.get('summary','')}}</textarea></label>
-    <div class="actions"><button name="action" value="approve">Publier l’article {{icon(6)}}</button><button name="action" value="reject" class="ghost" formnovalidate>Écarter</button></div>
+    {% if item.kind=='wire' %}<p>Repéré le {{item.date}}. Vérifie la date de publication à la source.</p>{% endif %}
+    <label>Date à la source<input type="date" name="date" required value="{{form.get('date','' if item.kind=='wire' else item.date)}}"></label>
+    <label>Titre reformulé<input name="title" minlength="10" maxlength="150" required value="{{form.get('title',item.title if item.kind=='result' else '')}}"></label>
+    <label>Résumé original · 40 à 400 caractères<textarea name="summary" minlength="40" maxlength="400" required>{{form.get('summary',item.summary if item.kind=='result' else '')}}</textarea></label>
+    <div class="actions"><button name="action" value="approve">Publier l’article {{icon(6)}}</button><button name="action" value="reject" class="ghost" formnovalidate>{{'Retirer du site' if item.kind else 'Écarter'}}</button></div>
   </form>
 </details>
-{% else %}<div class="empty">Aucun article en attente de vérification.</div>{% endfor %}
+{% else %}<div class="empty">Aucun sujet pour le moment.</div>{% endfor %}
+{% endfor %}
 <a class="textlink" href="/actualites">Accéder au journal {{icon(8)}}</a>
 {% elif view=='members' %}
 <input id=search placeholder="Rechercher une adresse e-mail" aria-label="Rechercher un abonné">
