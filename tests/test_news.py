@@ -89,6 +89,20 @@ class NewsTest(unittest.TestCase):
             self.assertEqual(news.refresh(),0)
             self.assertFalse(news.get_news())
 
+    def test_archive_catch_up_deduplicates_and_respects_rejections(self):
+        item = dict(date=datetime.now(timezone.utc).isoformat(timespec="seconds"), lang="fr",
+                    url="https://www.fft.fr/actualites/tournoi", title="Le tennis prépare le prochain tournoi")
+        data = news.gzip.compress(b"not-json\n" + json.dumps(item).encode())
+        self.download.return_value = data
+        now = int(time.time())
+        news._catch_up(now,0,set(),set())
+        self.assertLessEqual(self.download.call_count,8)
+        entry, = news.get_automatic()
+        self.assertEqual(entry["title"],item["title"])
+        news.reject(entry["id"])
+        news._catch_up(now,0,set(),set())
+        self.assertEqual(news.get_automatic(),[])
+
     def test_worker_starts_without_visits_and_stops_when_disabled(self):
         with patch.object(news,"_worker",None), patch("news.threading.Thread") as task:
             news.start()

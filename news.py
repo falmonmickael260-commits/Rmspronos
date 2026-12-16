@@ -405,6 +405,10 @@ def _collect_press(feed, now, seen, titles):
             date = datetime.fromtimestamp(observed, PARIS).date().isoformat()
         rows.append((sport, title, date, source, url, key, observed if automatic else now,
                      "wire" if automatic else "draft"))
+    return _store_press(rows)
+
+
+def _store_press(rows):
     if not rows:
         return 0
     with _writer() as db:
@@ -415,7 +419,7 @@ def _collect_press(feed, now, seen, titles):
 
 
 def _collect_scores(key, now, seen, titles):
-    data = _download(sports_results.API + key + "/scoreboard")
+    data = _download(sports_results.API + key + "/scoreboard?lang=en&region=us")
     rows = []
     for row in sports_results.parse(data, key, now):
         try:
@@ -440,14 +444,56 @@ def _collect_scores(key, now, seen, titles):
         """, rows).rowcount
 
 
+def _archive_rows(payload, now):
+    # Fichiers GAL en JSON par ligne. Ne jamais extraire les photos ou descriptifs.
+    if payload.startswith(b"\x1f\x8b"):
+        with gzip.GzipFile(fileobj=io.BytesIO(payload)) as stream:
+            payload = stream.read(4 * MAX_BYTES + 1)
+    if len(payload) > 4 * MAX_BYTES:
+        raise ValueError
+    for line in payload.splitlines():
+        if len(line) > 50000:
+            continue
+        try:
+            item = json.loads(line)
+            if str(item.get("lang","")).lower().split("-")[0] != "fr":
+                continue
+            host, url = _link(item["url"])
+            title = _plain(item["title"], 15, 165)
+            when = datetime.fromisoformat(item["date"])
+            if host == "espn.com" or not when.tzinfo or not FRENCH.search(_words(title)):
+                continue
+            observed = int(when.timestamp())
+            sport = _sport(host, urlsplit(url).path, title)
+            if sport and _eligible(title, url, observed, now):
+                yield (sport, title, when.astimezone(PARIS).date().isoformat(),
+                       OUTLETS[host], url, _words(title), observed, "wire")
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):
+            continue
+
+
+def _catch_up(now, since, seen, titles):
+    # Rattrapage limité à deux heures en cas de première installation ou de coupure.
+    block = 900
+    for at in range(now // block * block - block + 120, max(now-8*block, since), -block):
+        part = time.strftime("%Y%m%d%H%M00", time.gmtime(at))
+        try:
+            data = _download(f"https://data.gdeltproject.org/gdeltv3/gal/{part}.gal.json.gz")
+            rows = [r for r in _archive_rows(data, now) if r[4] not in seen and r[5] not in titles]
+            _store_press(rows)
+        except (OSError, EOFError, HTTPException, zlib.error, ValueError, sqlite3.Error):
+            # GDELT ne produit pas de fichier pour chaque minute.
+            continue
+
+
 def refresh():
     """Un sondage maximum par quart d’heure, même avec plusieurs processus."""
     now = int(time.time())
     with _writer() as db:
-        last = db.execute("SELECT stamp FROM poll WHERE id=3").fetchone()
+        last = db.execute("SELECT stamp FROM poll WHERE id=4").fetchone()
         if last and 0 <= now - last["stamp"] < INTERVAL:
             return 0
-        db.execute("INSERT OR REPLACE INTO poll VALUES (3,?)", (now,))
+        db.execute("INSERT OR REPLACE INTO poll VALUES (4,?)", (now,))
         db.execute("""DELETE FROM news WHERE (state='draft' AND found<?)
             OR (state='rejected' AND found<?) OR (state IN ('wire','result') AND found<?)""",
             (now - 7 * 86400, now - 60 * 86400, now - 14 * 86400))
@@ -463,12 +509,15 @@ def refresh():
             success += 1
         except (OSError, HTTPException, ValueError, EOFError, zlib.error, ElementTree.ParseError,
                 TypeError, KeyError, OverflowError, sqlite3.Error) as exc:
-            LOG.warning("Flux %s indisponible (%s).", urlsplit(key).hostname or key, type(exc).__name__)
+            LOG.warning("Flux %s indisponible (%s %s).", urlsplit(key).hostname or key,
+                        type(exc).__name__, getattr(exc, "code", ""))
     if not success:
         raise OSError("Aucun flux accessible. Les publications sont conservées.")
     with _writer() as db:
         db.execute("INSERT OR REPLACE INTO poll VALUES (2,?)", (int(time.time()),))
     LOG.info("Actualités : %d sources disponibles sur %d, %d changements.", success, len(sources), count)
+    if _worker is not None and (not last or now - last["stamp"] > 2 * INTERVAL):
+        _catch_up(now, last["stamp"] if last else 0, seen, titles)
     return count
 
 
@@ -491,7 +540,7 @@ def _loop():
         delay = INTERVAL
         try:
             with closing(sqlite3.connect(_path(), timeout=1)) as db:
-                row = db.execute("SELECT stamp FROM poll WHERE id=3").fetchone()
+                row = db.execute("SELECT stamp FROM poll WHERE id=4").fetchone()
                 if row:
                     delay = min(INTERVAL, max(5, row[0] + INTERVAL - time.time() + 1))
         except (OSError, sqlite3.Error):

@@ -1,6 +1,6 @@
 # Journal sportif automatique
 
-Avec `python app.py`, une tâche en arrière-plan démarre avec le serveur et relève les sources toutes les 15 minutes, même sans visite. La dernière vérification ayant joint au moins une source apparaît en heure de Paris. Elle peut réussir sans qu’une nouvelle actualité soit disponible. Le contenu d’un onglet visible est vérifié toutes les deux minutes. Le site conserve le sport sélectionné et évite de remplacer une liste qui contient le lien actif.
+Avec `python app.py`, une tâche en arrière-plan démarre avec le serveur et relève les sources toutes les 15 minutes, même sans visite. Au premier démarrage ou après une coupure de plus de 30 minutes, le serveur tente aussi de récupérer les liens récents dans les archives GDELT des deux dernières heures. La dernière vérification ayant joint au moins une source apparaît en heure de Paris. Elle peut réussir sans qu’une nouvelle actualité soit disponible. Le contenu d’un onglet visible est vérifié toutes les deux minutes. Le site conserve le sport sélectionné et évite de remplacer une liste qui contient le lien actif.
 
 L’accueil montre la dernière actualité de chaque sport. Le journal regroupe jusqu’à 12 entrées par discipline, de la plus récente à la plus ancienne. Les filtres permettent de consulter séparément le football, le tennis, le basket et le hockey sur glace.
 

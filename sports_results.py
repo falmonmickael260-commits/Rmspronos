@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 PARIS = ZoneInfo("Europe/Paris")
-API = "https://site.api.espn.com/apis/site/v2/sports/"
+API = "https://site.web.api.espn.com/apis/site/v2/sports/"
 LEAGUES = {
     "soccer/fra.1": ("Foot", "Ligue 1"),
     "soccer/eng.1": ("Foot", "Premier League"),
